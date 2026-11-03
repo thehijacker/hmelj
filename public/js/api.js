@@ -594,6 +594,8 @@ const API = {
   adminSaveOAuth: (provider, body) => API.put('/api/admin/oauth/' + encodeURIComponent(provider), body),
 
   presets: () => API.get('/api/presets'),
+  // ALLOWED_MAIL_HOSTS (server/mailHosts.js): {hosts: [...] | null}.
+  allowedMailHosts: () => API.get('/api/accounts/allowed-hosts'),
   adminSavePreset: (p, id) => (id ? API.put('/api/admin/presets/' + id, p) : API.post('/api/admin/presets', p)),
   adminDeletePreset: (id) => API.del('/api/admin/presets/' + id),
 

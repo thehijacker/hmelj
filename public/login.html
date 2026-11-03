@@ -129,12 +129,16 @@
 
   let signupMode = false;
   let allowSignup = false;
+  let imapMode = false;
 
   if (navigator.onLine) {
     try {
       const s = await fetch('/api/session').then((r) => r.json());
       if (s.loggedIn) { location.replace('/'); return; }
       allowSignup = !!s.allowSignup;
+      // Mailbox sign-in (server/imapLogin.js): say what to type, since the
+      // password asked for is the mailbox's and not a Hmelj one.
+      imapMode = !!s.imapLogin && !s.firstRun;
       if (s.firstRun) {
         signupMode = true;
         document.getElementById('mode-sub').textContent = I18n.t('Welcome! Create the first Hmelj account.');
@@ -146,6 +150,7 @@
   const applyMode = () => {
     document.getElementById('mode-title').textContent = I18n.t(signupMode ? 'Create a Hmelj account' : 'Sign in to Hmelj');
     document.getElementById('btn-login').textContent = I18n.t(signupMode ? 'Create account' : 'Sign in');
+    if (imapMode) document.getElementById('mode-sub').textContent = signupMode ? '' : I18n.t('Sign in with your e-mail address and mailbox password.');
     modeBtn.hidden = !allowSignup;
     modeBtn.textContent = I18n.t(signupMode ? 'I already have an account' : 'Create account');
   };

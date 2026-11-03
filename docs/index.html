@@ -52,6 +52,7 @@
 <ul class="nav-sub">
 <li><a data-scroll="first-user" data-section="first-run" href="#first-user">The first user is the admin</a></li>
 <li><a data-scroll="first-signup" data-section="first-run" href="#first-signup">Letting others sign up</a></li>
+<li><a data-scroll="first-imap" data-section="first-run" href="#first-imap">Sign in with mailbox credentials</a></li>
 <li><a data-scroll="first-account" data-section="first-run" href="#first-account">Attaching a mailbox</a></li>
 </ul>
 </li>
@@ -495,10 +496,15 @@ Stalwart — and then Hmelj can read it.
 <p class="section-subtitle">One container, one volume, one port</p>
 
 <p>
-  Hmelj needs <strong>Node.js 24 or newer</strong> and nothing else — no database server,
+  Hmelj needs <strong>Node.js 22 or newer</strong> (the image uses 24) and nothing else — no database server,
   no Redis, no external services. The published image is built for
   <code>linux/amd64</code> and <code>linux/arm64</code>, so it runs on a normal server and
   on a Raspberry Pi 4/5, a Synology or an ARM VPS alike.
+</p>
+<p>
+  Without Docker, on a platform with no prebuilt <code>better-sqlite3</code> binary (OpenBSD,
+  for example), <code>npm install</code> compiles it from source, so a C++ compiler, make and
+  Python must be installed.
 </p>
 
 <h2 id="install-compose">Docker Compose (recommended)</h2>
@@ -792,6 +798,39 @@ Login attempts are rate-limited per IP.
   environment, or at runtime in <strong>Settings → Admin → Sign-up</strong>. The very
   first user can always register, so you cannot lock yourself out of a fresh install.
 </p>
+
+<h2 id="first-imap">Sign in with mailbox credentials</h2>
+<p>
+  For your own mail server, where the mailboxes already exist (Postfix and Dovecot, say):
+  set <code>IMAP_LOGIN_HOST</code> and people sign in with their <strong>e-mail address and
+  mailbox password</strong>, checked against that server. The first successful sign-in creates
+  their Hmelj user and their mail account, with the special folders found the way the account
+  wizard finds them — no sign-up and no wizard. Two-step verification and the login rate
+  limit apply as usual.
+</p>
+<ul>
+<li><strong>Passwords</strong> are the mailbox's. There is no Hmelj password to change; change
+it on the mail server, and the next sign-in updates the stored copy the background sync uses.</li>
+<li><strong>Local users keep working.</strong> A user created the ordinary way signs in with
+their Hmelj password as before, and a mailbox sign-in never takes over a local user of the
+same name — so your admin can always get in.</li>
+<li><strong>Admins</strong>: the very first user of an instance is one, as always; addresses in
+<code>IMAP_LOGIN_ADMINS</code> become admins when they sign in.</li>
+<li><strong>The login name</strong> sent to the server is the whole address by default;
+<code>IMAP_LOGIN_USERNAME=local</code> sends only the part before the <code>@</code>.</li>
+</ul>
+<p>
+  With mailbox sign-in on, users can add accounts only on that server unless
+  <code>ALLOWED_MAIL_HOSTS</code> says otherwise — see the environment table. You will usually
+  also want <code>ALLOW_SIGNUP=false</code>, since nobody needs to register.
+</p>
+<div class="code-block"><button class="copy-btn">Copy</button><pre>IMAP_LOGIN_HOST=mail.example.com
+IMAP_LOGIN_PORT=993
+IMAP_LOGIN_SECURE=true
+SMTP_LOGIN_PORT=465
+SMTP_LOGIN_SECURE=true
+IMAP_LOGIN_ADMINS=me@example.com
+ALLOW_SIGNUP=false</pre></div>
 
 <h2 id="first-account">Attaching a mailbox</h2>
 <p>
@@ -3813,6 +3852,13 @@ and its <strong>Search inside messages</strong> switch with its live index size.
 <tr><td><code>CACHE_DIR</code></td><td><code>DATA_DIR</code></td><td>Where <code>cache.sqlite</code> lives. Point it at fast local disk if <code>DATA_DIR</code> is on a network mount — those writes are synchronous and can stall the whole process.</td></tr>
 <tr><td><code>HMELJ_SECRET</code></td><td>auto-generated</td><td>Key encrypting stored mailbox passwords and OAuth tokens. Unset, Hmelj writes <code>DATA_DIR/secret.key</code> instead. <strong>Back it up.</strong></td></tr>
 <tr><td><code>ALLOW_SIGNUP</code></td><td><code>true</code></td><td>Whether new users may register. The first user always can. Also togglable in Settings → Admin.</td></tr>
+<tr><td><code>IMAP_LOGIN_HOST</code></td><td>—</td><td>Turns on <a data-section="first-run" data-scroll="first-imap" href="#first-imap">sign-in with mailbox credentials</a> against this IMAP server.</td></tr>
+<tr><td><code>IMAP_LOGIN_PORT</code> / <code>IMAP_LOGIN_SECURE</code></td><td><code>993</code> / <code>true</code></td><td>Its port, and implicit TLS (<code>false</code> = STARTTLS).</td></tr>
+<tr><td><code>SMTP_LOGIN_HOST</code> / <code>SMTP_LOGIN_PORT</code> / <code>SMTP_LOGIN_SECURE</code></td><td>the IMAP host / <code>465</code> / <code>true</code></td><td>Where the created accounts send mail.</td></tr>
+<tr><td><code>IMAP_LOGIN_TLS_VERIFY</code></td><td><code>true</code></td><td><code>false</code> accepts a self-signed certificate.</td></tr>
+<tr><td><code>IMAP_LOGIN_USERNAME</code></td><td><code>email</code></td><td><code>local</code> sends only the part before the <code>@</code> as the login name.</td></tr>
+<tr><td><code>IMAP_LOGIN_ADMINS</code></td><td>—</td><td>Comma-separated addresses that become admins when they sign in.</td></tr>
+<tr><td><code>ALLOWED_MAIL_HOSTS</code></td><td>any (or the login server)</td><td>Comma-separated hosts users may add accounts on; <code>*.example.com</code> allowed, <code>*</code> means any. Defaults to the <code>IMAP_LOGIN_*</code> servers when that is set. Only adding or changing an account is checked.</td></tr>
 <tr><td><code>LOG</code></td><td><code>info</code></td><td><code>error</code> · <code>warn</code> · <code>info</code> · <code>debug</code>. <code>debug</code> logs every IMAP round trip and HTTP request — useful while diagnosing, very noisy otherwise.</td></tr>
 <tr><td><code>HMELJ_PUBLIC_URL</code></td><td>derived per request</td><td>Public base URL, no trailing slash. Only OAuth needs it. Set it if a reverse proxy rewrites the host.</td></tr>
 </tbody>

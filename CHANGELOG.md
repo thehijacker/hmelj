@@ -7,6 +7,16 @@ manual work, the minor when features are added, the patch for fixes.
 Work that has not been released yet collects under **Unreleased**. The version number is
 set when the release is tagged — entries are never given one in advance.
 
+## Unreleased
+
+## 1.1.9 — 2026-11-03
+
+### Sign in with mailbox credentials (optional, IMAP_LOGIN_HOST): users and accounts are created on first sign-in
+
+### ALLOWED_MAIL_HOSTS limits which mail servers accounts may be added on
+
+### Node.js 22 is supported again (24 is still what the image uses)
+
 ## 1.1.8 — 2026-10-14
 
 ### Week starts on Monday or Sunday — a setting the calendar and every Mon…Sun row follow

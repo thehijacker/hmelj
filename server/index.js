@@ -29,13 +29,15 @@ import { OwnAddresses, domainsOf as catchAllDomainsOf, effectiveFrom, assertFrom
 import {
   requireAuth, createSession, destroySession, sessionFromRequest,
   setSessionCookie, clearSessionCookie, parseCookies, COOKIE_NAME,
-  createUser, verifyUser, hasAnyUser,
+  createUser, verifyUser, hasAnyUser, findUser, isMailboxUser,
   loginAllowed, loginFailed, loginSucceeded,
   isAdminUser, listUsers, setUserDisabled, deleteUser, getAllowSignup, setAllowSignup,
   changePassword, renameUser,
   totpEnabled, getTotp, setPendingTotp, enableTotp, disableTotp, resetRecoveryCodes, verifySecondFactor,
 } from './session.js';
 import { generateSecret, verify as verifyTotpCode, otpauthUri, generateRecoveryCodes } from './totp.js';
+import * as imapLogin from './imapLogin.js';
+import { allowedHosts as allowedMailHosts } from './mailHosts.js';
 import * as accounts from './accounts.js';
 import { addContacts, learnRecipients } from './contacts.js';
 import { expandPayloadGroups } from './contactGroups.js';
@@ -398,7 +400,16 @@ app.post('/api/login', wrap(async (req, res) => {
   if (!loginAllowed(ip)) return res.status(429).json({ error: 'Too many attempts — try again in a minute' });
   const { username, password, remember } = req.body || {};
   if (!username || !password) return res.status(400).json({ error: 'Username and password required' });
-  const user = verifyUser(username, password);
+  // A local user is checked by their Hmelj password, exactly as always. Only a
+  // name that is not a local user — and only with mailbox sign-in configured —
+  // is handed to the mail server (server/imapLogin.js), which also makes the
+  // Hmelj user and mail account on the first successful login. Either way a
+  // failure is the same 401 and the same per-IP budget, so the form never says
+  // which of the two said no, or whether such a mailbox exists.
+  const local = findUser(username);
+  const user = local && !isMailboxUser(local)
+    ? verifyUser(username, password)
+    : (imapLogin.enabled() ? await imapLogin.signIn(username, password) : null);
   if (!user || user.disabled) {
     loginFailed(ip);
     log.warn(`Login failed for "${username}" from ${ip}${user?.disabled ? ' (account disabled)' : ''}`);
@@ -462,12 +473,15 @@ app.get('/api/session', (req, res) => {
     ? {
         loggedIn: true, username: s.username, displayUsername: s.displayUsername || s.username,
         isAdmin: isAdminUser(s.username), version: config.version,
+        // 'imap' for a user who signs in with their mailbox password — Settings
+        // › Login then has no password or username of Hmelj's own to change.
+        authMode: isMailboxUser(findUser(s.username)) ? 'imap' : 'local',
         // '' when VAPID isn't configured server-side — the client feature-detects
         // on this to know push notifications aren't available at all right now,
         // same as it already does for `'PushManager' in window`.
         vapidPublicKey: push.vapidConfigured ? config.vapidPublicKey : '',
       }
-    : { loggedIn: false, allowSignup: getAllowSignup() || !hasAnyUser(), firstRun: !hasAnyUser() });
+    : { loggedIn: false, allowSignup: getAllowSignup() || !hasAnyUser(), firstRun: !hasAnyUser(), imapLogin: imapLogin.enabled() });
 });
 
 // ---------- OAuth redirect landing (see server/oauth.js) ----------
@@ -633,7 +647,8 @@ app.post('/api/totp/enable', wrap(async (req, res) => {
  */
 app.post('/api/totp/disable', wrap(async (req, res) => {
   const { userId, username } = currentUser();
-  if (!verifyUser(username, req.body?.password || '')) {
+  // For a mailbox user "the password" is the mailbox's (server/imapLogin.js).
+  if (!await imapLogin.checkOwnPassword(findUser(username), req.body?.password || '', verifyUser)) {
     return res.status(400).json({ error: 'That password is not right' });
   }
   disableTotp(userId);
@@ -646,7 +661,8 @@ app.post('/api/totp/disable', wrap(async (req, res) => {
 app.post('/api/totp/recovery-codes', wrap(async (req, res) => {
   const { userId, username } = currentUser();
   if (!getTotp(userId)?.enabled) return res.status(400).json({ error: 'Two-factor authentication is not on' });
-  if (!verifyUser(username, req.body?.password || '')) {
+  // For a mailbox user "the password" is the mailbox's (server/imapLogin.js).
+  if (!await imapLogin.checkOwnPassword(findUser(username), req.body?.password || '', verifyUser)) {
     return res.status(400).json({ error: 'That password is not right' });
   }
   const codes = generateRecoveryCodes();
@@ -873,6 +889,8 @@ function refileFolderFor(acc, box, ownerKey) {
 }
 
 app.get('/api/accounts', (req, res) => res.json(accounts.listAccounts().map(withRefileBoxes)));
+// ALLOWED_MAIL_HOSTS, for the account wizard to say so up front (null = any).
+app.get('/api/accounts/allowed-hosts', (req, res) => res.json({ hosts: allowedMailHosts() }));
 // Each of these changes what the scheduler should be running — a new account
 // to start watching, changed monitoring settings, or one that's gone — so the
 // timer/IDLE-watcher set is re-planned right away instead of waiting for the

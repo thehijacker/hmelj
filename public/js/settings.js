@@ -1027,9 +1027,11 @@ const Settings = (() => {
   async function renderAccountWizard() {
     const e = wizardTarget;
     // One round trip, not two — both lists are needed before the first paint.
-    [wizardPresets, oauthProviders] = await Promise.all([
+    let allowed = null;
+    [wizardPresets, oauthProviders, allowed] = await Promise.all([
       API.presets().catch(() => []),
       API.oauthProviders().catch(() => []),
+      API.allowedMailHosts().then((r) => r.hosts).catch(() => null),
     ]);
     const v = (x, d = '') => escAttr(x ?? d);
     const sameServer = e ? !!e.smtp?.sameServer : true;
@@ -1071,6 +1073,7 @@ const Settings = (() => {
     body().innerHTML = `
       <p><button class="link-btn" id="w-back">← ${I18n.t('Back to accounts')}</button></p>
       <h3 style="margin:2px 0 12px">${I18n.t(e ? 'Edit mail account' : 'Add mail account')}</h3>
+      ${allowed?.length ? `<p class="set-hint" style="grid-column:auto;margin:0 0 10px">${esc(I18n.t('This Hmelj only allows mail accounts on: {hosts}').replace('{hosts}', allowed.join(', ')))}</p>` : ''}
       <div class="wiz-grid">
         <div class="full"><label>${I18n.t('Account type')}</label>
           ${e ? `<div class="set-hint" id="w-type-label" style="margin:4px 0 0">${typeLabel[type]}</div>`
@@ -3839,7 +3842,16 @@ const Settings = (() => {
   }
 
   function renderSecurity() {
-    body().innerHTML = `
+    // A user who signs in with their mailbox password (server/imapLogin.js) has
+    // no password or username of Hmelj's own: both are the mailbox's. Said
+    // once, instead of two forms the server would only refuse.
+    const mailboxUser = state.session?.authMode === 'imap';
+    body().innerHTML = mailboxUser ? `
+      <div class="card">
+        <p class="set-hint" style="grid-column:auto;margin:0">${esc(I18n.t('You sign in with your e-mail address and mailbox password. To change the password, change it on the mail server — the next sign-in here updates Hmelj to match.'))}</p>
+      </div>
+      <div class="card" style="margin-top:14px" id="totp-card"></div>
+      <div class="card" style="margin-top:14px" id="ap-card"></div>` : `
       <div class="card" style="margin-bottom:14px">
         <div class="row" style="margin-bottom:8px"><b>${I18n.t('Change password')}</b></div>
         <div class="set-grid">
@@ -3866,6 +3878,7 @@ const Settings = (() => {
     }
     renderAppPasswords();
     if (apList === null) loadAppPasswords().then(renderAppPasswords);
+    if (mailboxUser) return; // none of the forms below are on screen
 
     document.getElementById('sec-pass-save').addEventListener('click', async () => {
       const cur = document.getElementById('sec-curpass').value;
@@ -5227,6 +5240,7 @@ const Settings = (() => {
       <div class="row">
         <b>${esc(u.displayUsername || u.username)}</b>
         ${u.isAdmin ? '<span class="set-hint" style="margin:0">admin</span>' : ''}
+        ${u.auth === 'imap' ? `<span class="set-hint" style="margin:0">${esc(I18n.t('mailbox sign-in'))}</span>` : ''}
         ${u.disabled ? '<span class="set-hint" style="margin:0;color:var(--danger)">disabled</span>' : ''}
         <span class="spacer"></span>
         <button class="link-btn au-toggle">${u.disabled ? 'Enable' : 'Disable'}</button>

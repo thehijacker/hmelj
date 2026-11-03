@@ -550,6 +550,12 @@
     "Sunday": "Sunday",
     "This is the last message on this page": "This is the last message on this page",
     "This is the first message on this page": "This is the first message on this page",
+    "Sign in with your e-mail address and mailbox password.": "Sign in with your e-mail address and mailbox password.",
+    "This Hmelj only allows mail accounts on: {hosts}": "This Hmelj only allows mail accounts on: {hosts}",
+    "mailbox sign-in": "mailbox sign-in",
+    "You sign in with your e-mail address and mailbox password. To change the password, change it on the mail server — the next sign-in here updates Hmelj to match.": "You sign in with your e-mail address and mailbox password. To change the password, change it on the mail server — the next sign-in here updates Hmelj to match.",
+    "Your password is your mailbox password — change it on the mail server": "Your password is your mailbox password — change it on the mail server",
+    "Your username is your e-mail address and cannot be changed": "Your username is your e-mail address and cannot be changed",
     "Attachments": "Attachments",
     "Open message": "Open message",
     "Largest first": "Largest first",
@@ -1594,6 +1600,10 @@
     "Filter bookkeeping and the error log.": "Filter bookkeeping and the error log."
   },
   "prefixes": [
+    [
+      "This Hmelj only allows mail accounts on: ",
+      "This Hmelj only allows mail accounts on: "
+    ],
     [
       "Could not save the out-of-office reply: ",
       "Could not save the out-of-office reply: "

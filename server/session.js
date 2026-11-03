@@ -126,9 +126,48 @@ export function createUser(username, password) {
   return user;
 }
 
+/**
+ * A user who signs in with their mailbox password (server/imapLogin.js). No
+ * local password: the salt and hash are random, so no password typed into the
+ * local check can ever match — the mail server is the only thing that says
+ * yes. Admin if it is the instance's very first user (the same rule as
+ * createUser) or if the caller says so (IMAP_LOGIN_ADMINS).
+ */
+export function createMailboxUser(email, { admin = false } = {}) {
+  const norm = String(email).trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+$/.test(norm)) throw new Error('Invalid e-mail address');
+  const users = loadUsers();
+  const existing = users.find((u) => u.username === norm);
+  if (existing) return existing;
+  const salt = crypto.randomBytes(16).toString('hex');
+  const user = {
+    id: crypto.randomUUID(), username: norm, displayUsername: norm,
+    salt, hash: scryptHash(crypto.randomBytes(32).toString('hex'), salt),
+    createdAt: new Date().toISOString(), isAdmin: users.length === 0 || !!admin, disabled: false,
+    auth: 'imap',
+  };
+  users.push(user);
+  saveUsers(users);
+  return user;
+}
+
+/** Make a mailbox user an admin (IMAP_LOGIN_ADMINS). Only ever promotes:
+ *  taking an address off the list is not a reason to lock someone out. */
+export function promoteToAdmin(userId) {
+  const users = loadUsers();
+  const u = users.find((x) => x.id === userId);
+  if (!u || u.isAdmin) return;
+  u.isAdmin = true;
+  saveUsers(users);
+}
+
+export const isMailboxUser = (u) => u?.auth === 'imap';
+
 export function verifyUser(username, password) {
   const u = findUser(username);
   if (!u) return null;
+  // A mailbox user's password is checked by the mail server, never here.
+  if (isMailboxUser(u)) return null;
   const hash = scryptHash(password, u.salt);
   const ok = hash.length === u.hash.length && crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(u.hash));
   return ok ? u : null;
@@ -138,6 +177,7 @@ export function changePassword(userId, currentPassword, newPassword) {
   const users = loadUsers();
   const target = users.find((u) => u.id === userId);
   if (!target) throw new Error('User not found');
+  if (isMailboxUser(target)) throw Object.assign(new Error('Your password is your mailbox password — change it on the mail server'), { status: 400 });
   const hash = scryptHash(currentPassword, target.salt);
   const ok = hash.length === target.hash.length && crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(target.hash));
   if (!ok) throw new Error('Current password is incorrect');
@@ -177,6 +217,7 @@ export function renameUser(userId, newUsername) {
   const users = loadUsers();
   const target = users.find((u) => u.id === userId);
   if (!target) throw new Error('User not found');
+  if (isMailboxUser(target)) throw Object.assign(new Error('Your username is your e-mail address and cannot be changed'), { status: 400 });
   if (target.username === norm) {
     if (target.displayUsername !== trimmed) { target.displayUsername = trimmed; saveUsers(users); }
     return { oldKey: userKey(target.username), newKey: userKey(norm), unchanged: true };
@@ -312,6 +353,7 @@ export function listUsers() {
   return loadUsers().map((u) => ({
     id: u.id, username: u.username, displayUsername: u.displayUsername || u.username, createdAt: u.createdAt,
     isAdmin: !!u.isAdmin, disabled: !!u.disabled,
+    auth: u.auth === 'imap' ? 'imap' : 'local',
   }));
 }
 

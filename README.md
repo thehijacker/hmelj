@@ -168,6 +168,7 @@ over this connection, and installing it as a PWA requires HTTPS.
 - **One container**, `linux/amd64` and `linux/arm64`, non-root, with a healthcheck
 - **Everything in one volume** — accounts, settings, filters, cache, encryption key
 - **Two-step verification**, optional and per user — a code from any authenticator app on top of your password, with ten one-time recovery codes. App passwords are deliberately exempt, so calendar and contacts clients keep working
+- **Sign in with mailbox credentials** (optional) — for your own Postfix/Dovecot server: people sign in with their address and mailbox password, and their Hmelj user and mail account are created on the first sign-in, Roundcube-style. `ALLOWED_MAIL_HOSTS` limits which servers accounts may be added on
 - **Admin panel** — users, sign-up control, OAuth clients, account presets, custom fonts
 - **Per-user error log** in plain language, separate from server debug noise
 - **Storage page** — what the server's own cache holds, by category and per account, with safe prunes for cached bodies and analytics
@@ -193,6 +194,8 @@ All configuration is environment variables; every one is optional.
 | `CACHE_DIR` | `DATA_DIR` | Where `cache.sqlite` lives. Point it at local disk if `DATA_DIR` is on a network mount — those writes are synchronous and can stall the process |
 | `HMELJ_SECRET` | auto-generated | Key encrypting stored mailbox credentials. Unset, Hmelj writes `DATA_DIR/secret.key` instead. **Back it up.** |
 | `ALLOW_SIGNUP` | `true` | Whether new users may register. The first user always can |
+| `IMAP_LOGIN_HOST` (+ `_PORT`, `_SECURE`, `SMTP_LOGIN_*`, `IMAP_LOGIN_TLS_VERIFY`, `IMAP_LOGIN_USERNAME`, `IMAP_LOGIN_ADMINS`) | — | Sign in with mailbox credentials against this IMAP server; users and accounts are created on first sign-in. See `.env.example` |
+| `ALLOWED_MAIL_HOSTS` | any (or the login server) | Comma-separated hosts users may add mail accounts on, `*.example.com` allowed, `*` = any |
 | `SYNC_INTERVAL_MS` | `120000` | Default background poll interval, minimum 30000. Overridable per account |
 | `CONTACT_SYNC_INTERVAL_MS` | `300000` | How often synced address books are checked, minimum 60000 |
 | `CALENDAR_SYNC_INTERVAL_MS` | `300000` | How often synced calendars are checked, minimum 60000 |
@@ -275,10 +278,10 @@ cp public/icons/icon-mark.svg docs/icon-mark.svg   # GitHub Pages serves /docs o
 npm i -D sharp && npm run icons                    # re-render the PNGs from icon.svg
 ```
 
-**Node version** — 24 or newer, which is what the Docker image and CI use. Node 20 reached
-end of life in April 2026 and 18 before it; Node 24 is supported until April 2028. Running
-from source on Node 22 still works today (22 is supported until April 2027) — npm will just
-warn about the `engines` field.
+**Node version** — 22 or newer. The Docker image and CI use 24 (supported until April
+2028); 22 is supported too (until April 2027) — which is what OpenBSD and some LTS
+distributions ship. On a platform without prebuilt `better-sqlite3` binaries (OpenBSD, for
+one) `npm install` compiles it from source, so a C++ compiler and Python need to be there.
 
 **Architecture** — `server/` is an Express app: `index.js` (routes and the HTML sanitiser),
 `session.js` (users, sessions, per-request context), `accounts.js` (mail accounts, encrypted

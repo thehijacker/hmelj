@@ -550,6 +550,12 @@
     "Sunday": "nedeljo",
     "This is the last message on this page": "To je zadnje sporočilo na tej strani",
     "This is the first message on this page": "To je prvo sporočilo na tej strani",
+    "Sign in with your e-mail address and mailbox password.": "Prijavite se z e-poštnim naslovom in geslom poštnega predala.",
+    "This Hmelj only allows mail accounts on: {hosts}": "Ta Hmelj dovoli poštne račune samo na: {hosts}",
+    "mailbox sign-in": "prijava s predalom",
+    "You sign in with your e-mail address and mailbox password. To change the password, change it on the mail server — the next sign-in here updates Hmelj to match.": "Prijavljate se z e-poštnim naslovom in geslom poštnega predala. Geslo spremenite na poštnem strežniku — naslednja prijava sem bo Hmelj posodobila.",
+    "Your password is your mailbox password — change it on the mail server": "Vaše geslo je geslo poštnega predala — spremenite ga na poštnem strežniku",
+    "Your username is your e-mail address and cannot be changed": "Vaše uporabniško ime je vaš e-poštni naslov in ga ni mogoče spremeniti",
     "Attachments": "Priponke",
     "Open message": "Odpri sporočilo",
     "Largest first": "Najprej največje",
@@ -1594,6 +1600,10 @@
     "Filter bookkeeping and the error log.": "Evidenca filtrov in dnevnik napak."
   },
   "prefixes": [
+    [
+      "This Hmelj only allows mail accounts on: ",
+      "Ta Hmelj dovoli poštne račune samo na: "
+    ],
     [
       "Could not save the out-of-office reply: ",
       "Odgovora o odsotnosti ni bilo mogoče shraniti: "

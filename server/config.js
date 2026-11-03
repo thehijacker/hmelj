@@ -12,6 +12,45 @@ function readVersion() {
 
 const dataDir = process.env.DATA_DIR || new URL('../data', import.meta.url).pathname;
 
+/**
+ * Sign in with mailbox credentials (server/imapLogin.js) — off unless
+ * IMAP_LOGIN_HOST is set. One fixed mail server; a person signs in with their
+ * address and mailbox password, and their Hmelj user and mail account are made
+ * on the first successful login.
+ */
+function readImapLogin() {
+  const host = String(process.env.IMAP_LOGIN_HOST || '').trim();
+  if (!host) return null;
+  return {
+    host,
+    port: int(process.env.IMAP_LOGIN_PORT, 993),
+    secure: bool(process.env.IMAP_LOGIN_SECURE, true),
+    smtpHost: String(process.env.SMTP_LOGIN_HOST || '').trim() || host,
+    smtpPort: int(process.env.SMTP_LOGIN_PORT, 465),
+    smtpSecure: bool(process.env.SMTP_LOGIN_SECURE, true),
+    tlsVerify: bool(process.env.IMAP_LOGIN_TLS_VERIFY, true),
+    // What the mail server expects as the login name: the whole address
+    // (Dovecot's usual setup) or only the part before the @.
+    username: String(process.env.IMAP_LOGIN_USERNAME || 'email').toLowerCase() === 'local' ? 'local' : 'email',
+    admins: String(process.env.IMAP_LOGIN_ADMINS || '').split(',').map((a) => a.trim().toLowerCase()).filter(Boolean),
+  };
+}
+const imapLogin = readImapLogin();
+
+/**
+ * Which mail servers users may add (server/mailHosts.js). `null` means any —
+ * today's behaviour, and the default. With mailbox sign-in on and nothing set,
+ * only that server. `*` lifts the restriction explicitly.
+ */
+function readAllowedMailHosts() {
+  const raw = process.env.ALLOWED_MAIL_HOSTS;
+  if (raw === undefined || String(raw).trim() === '') {
+    return imapLogin ? [...new Set([imapLogin.host, imapLogin.smtpHost].map((h) => h.toLowerCase()))] : null;
+  }
+  const list = String(raw).split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
+  return list.includes('*') ? null : list;
+}
+
 export const config = {
   version: readVersion(),
   port: int(process.env.PORT, 3000),
@@ -29,6 +68,8 @@ export const config = {
   // Allow new Hmelj users to register themselves. Set to false once your
   // household/team has their accounts.
   allowSignup: bool(process.env.ALLOW_SIGNUP, true),
+  imapLogin,
+  allowedMailHosts: readAllowedMailHosts(),
   // How often the background poller checks each mail account for new
   // messages (ms). Keep >= 30s to stay a good IMAP citizen.
   syncIntervalMs: Math.max(30e3, int(process.env.SYNC_INTERVAL_MS, 120e3)),

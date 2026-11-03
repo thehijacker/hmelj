@@ -32,6 +32,7 @@ import { testConnection as graphTestConnection } from './graphClient.js';
 // and updateOAuthTokens from here, and everything below only touches it from
 // inside a function body.
 import * as oauth from './oauth.js';
+import { assertAllowedHost, hostOfUrl } from './mailHosts.js';
 
 const alog = log.scope('accounts');
 
@@ -163,6 +164,24 @@ function saveOwn(list) { saveRawFor(currentUser().viewerKey, list); }
  * have neither flag set, so they just keep using their own stored values
  * exactly as before (no migration needed).
  */
+/**
+ * ALLOWED_MAIL_HOSTS (server/mailHosts.js): every host the server would open a
+ * connection to for this account. Hosts an account already had are let
+ * through, so an old account can still be edited (a new password, say) on the
+ * server it has always used — the list stops NEW destinations, it does not
+ * lock anyone out of the one they have. OAuth sign-in accounts take their
+ * endpoints from an admin-configured provider and are not checked.
+ */
+function checkMailHosts({ type, oauthProvider, imapIn, smtpIn, ews }, prev = null) {
+  const had = new Set([prev?.imap?.host, prev?.smtp?.host, prev?.ews?.url && hostOfUrl(prev.ews.url)]
+    .filter(Boolean).map((h) => String(h).toLowerCase()));
+  const check = (h) => { if (h && !had.has(String(h).toLowerCase())) assertAllowedHost(h); };
+  if (type === 'graph' || oauthProvider) return;
+  if (type === 'ews') { check(hostOfUrl(ews?.url) || ews?.url || ''); return; }
+  check(imapIn?.host);
+  if (smtpIn && !smtpIn.sameServer) check(smtpIn.host || imapIn?.host);
+}
+
 function effectiveSmtp(a) {
   const { imap, smtp } = a;
   return {
@@ -618,6 +637,7 @@ export function saveAccount(input, existingId = null) {
       secure: prev?.smtp?.secure ?? d.smtpSecure,
     }
     : (input.smtp || {});
+  checkMailHosts({ type, oauthProvider, imapIn, smtpIn, ews: input.ews }, prev);
 
   const acc = {
     id: prev?.id || crypto.randomUUID(),
@@ -1038,6 +1058,11 @@ export async function testConnection(input) {
       throw e;
     }
   }
+
+  checkMailHosts({
+    type: input.type || 'imap', oauthProvider: input.oauth?.provider || '',
+    imapIn: input.imap, smtpIn: input.smtp, ews: input.ews,
+  }, input.id ? getAccount(input.id) : null);
 
   if (input.type === 'ews') {
     alog.debug(`Testing connection: ews=${input.ews.url} user=${input.ews.user || input.email} domain=${input.ews.domain || '(none)'}`);
