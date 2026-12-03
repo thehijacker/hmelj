@@ -7,7 +7,7 @@
 // MutationObserver walker; only strings that never reach the DOM
 // (prompt/confirm) need explicit I18n.t() wrapping.
 const I18n = (() => {
-  const LANGUAGES = [['en', 'English'], ['sl', 'Slovenščina']];
+  const LANGUAGES = [['en', 'English'], ['de', 'Deutsch'], ['sl', 'Slovenščina']];
 
   let lang = 'en';
   let strings = {};
@@ -84,6 +84,8 @@ const I18n = (() => {
       // special case: "to X · cc Y" line under the sender
       if (parent.classList.contains('mv-to') && trimmed.startsWith('to ') && lang === 'sl') {
         out = 'za ' + trimmed.slice(3).replace(' · cc ', ' · kp ');
+      } else if (parent.classList.contains('mv-to') && trimmed.startsWith('to ') && lang === 'de') {
+        out = 'an ' + trimmed.slice(3).replace(' · cc ', ' · Cc ');
       } else {
         out = t(trimmed);
       }
