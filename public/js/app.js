@@ -2469,7 +2469,7 @@ async function paintToday({ quiet = false } = {}) {
   const timeOf = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
   ul.innerHTML = '';
-  const head = d0.toLocaleDateString(I18n.lang() === 'sl' ? 'sl-SI' : undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  const head = d0.toLocaleDateString({ sl: 'sl-SI', de: 'de-DE' }[I18n.lang()], { weekday: 'long', day: 'numeric', month: 'long' });
   ul.insertAdjacentHTML('beforeend', `<li class="today-title">${esc(head)}</li>`);
   const section = (icon, title, items, empty, row) => {
     ul.insertAdjacentHTML('beforeend', `<li class="today-head">${icon} ${esc(I18n.t(title))}${items?.length ? ` <span class="f-count">${items.length}</span>` : ''}</li>`);

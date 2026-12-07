@@ -110,8 +110,16 @@ ok(G.replyAllWouldAdd({}).length === 0, 'nothing in, nothing out');
 ok(G.replyAllWouldAdd({ to: ['plain@example.com'], mine: [] })[0] === 'plain@example.com',
   'plain strings work as well as address objects');
 
+console.log('\nGerman (fork patch)');
+for (const s of [
+  'Im Anhang findest du die Rechnung.', 'Anbei das Angebot.', 'Die Unterlagen habe ich angehängt.',
+  'Siehe beigefügte Datei.', 'Hiermit hänge ich dir die Liste an.', 'Details in der Anlage.',
+]) ok(G.mentionsAttachment(s, 'de'), JSON.stringify(s));
+for (const s of ['Unsere Solaranlage läuft gut.', 'Bis morgen, viele Grüße']) ok(!G.mentionsAttachment(s, 'de'), JSON.stringify(s) + ' — no false alarm');
+ok(G.mentionsAttachment('Anbei die Datei.'), 'German is found when the language is not settled (auto)');
+
 console.log('\nadding a language is adding one array');
-ok(Object.keys(G.ATTACH_WORDS).sort().join() === 'en,sl', 'the table is keyed by language and nothing else');
+ok(Object.keys(G.ATTACH_WORDS).sort().join() === 'de,en,sl', 'the table is keyed by language and nothing else');
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

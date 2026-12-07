@@ -35,6 +35,12 @@ const ComposeGuards = (() => {
       'priponka', 'priponki', 'priponko',
       'v prilogi', 'v priponki',
     ],
+    // Fork patch: German. Matched like the others (whole word, up to three more
+    // letters), so "anhang" also covers "anhangs", "anlage" covers "anlagen".
+    de: [
+      'anhang', 'anhänge', 'angehängt', 'anbei', 'beigefügt', 'beiliegend', 'angefügt',
+      'anlage', 'im anhang', 'in der anlage', 'hänge ich', 'füge ich',
+    ],
   };
 
   /**
