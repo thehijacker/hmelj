@@ -182,14 +182,26 @@ function checkMailHosts({ type, oauthProvider, imapIn, smtpIn, ews }, prev = nul
   if (smtpIn && !smtpIn.sameServer) check(smtpIn.host || imapIn?.host);
 }
 
+/**
+ * Fork patch: "Same server as IMAP" means the same HOST, not the same port.
+ * Upstream reused the IMAP port (993) for SMTP, so the default form sent SMTP to
+ * the IMAP server ("Invalid greeting ... Dovecot ready"). SMTP follows IMAP's TLS
+ * choice instead: implicit TLS on 465, otherwise submission on 587 (STARTTLS).
+ */
+export function sameServerSmtp(imap) {
+  const tls = imap?.secure !== false;
+  return { host: imap?.host, port: tls ? 465 : 587, secure: tls };
+}
+
 function effectiveSmtp(a) {
   const { imap, smtp } = a;
+  const same = smtp.sameServer ? sameServerSmtp(imap) : null;
   return {
     sameServer: !!smtp.sameServer,
     sameCredentials: !!smtp.sameCredentials,
-    host: smtp.sameServer ? imap.host : smtp.host,
-    port: smtp.sameServer ? imap.port : smtp.port,
-    secure: smtp.sameServer ? imap.secure : smtp.secure,
+    host: same ? same.host : smtp.host,
+    port: same ? same.port : smtp.port,
+    secure: same ? same.secure : smtp.secure,
     user: smtp.sameCredentials ? imap.user : smtp.user,
   };
 }
@@ -1143,10 +1155,11 @@ export async function testConnection(input) {
   }
 
   const smtpIn = d ? { host: d.smtpHost, port: d.smtpPort, secure: d.smtpSecure } : (input.smtp || {});
+  const sameSmtp = smtpIn.sameServer ? sameServerSmtp(imapIn) : null;
   const smtp = nodemailer.createTransport({
-    host: smtpIn.sameServer ? imapIn.host : (smtpIn.host || imapIn.host),
-    port: smtpIn.sameServer ? (+imapIn.port || 993) : (+smtpIn.port || 465),
-    secure: smtpIn.sameServer ? (imapIn.secure !== false) : (smtpIn.secure !== false),
+    host: sameSmtp ? sameSmtp.host : (smtpIn.host || imapIn.host),
+    port: sameSmtp ? sameSmtp.port : (+smtpIn.port || 465),
+    secure: sameSmtp ? sameSmtp.secure : (smtpIn.secure !== false),
     auth: accessToken
       // nodemailer needs type:'OAuth2' spelled out (unlike imapflow, which
       // infers it) and, given an accessToken, will not try to mint one itself.
@@ -1162,9 +1175,12 @@ export async function testConnection(input) {
   } catch (e) {
     const why = oauthProvider
       ? describeXoauthError(e, oauthProvider)
-      : (/invalid|auth|535|credential/i.test(e.message)
+      // Fork patch: only a real AUTH rejection is a credentials problem. The old
+      // /invalid|auth|535|credential/ test also caught "Invalid greeting" (wrong
+      // port/server) and blamed the password for it.
+      : (e.code === 'EAUTH' || /^5\.7\.8|\b535\b/.test(e.response || '')
         ? describeImapError({ ...e, message: e.message, authenticationFailed: true })
-        : e.message);
+        : `SMTP connection failed: ${e.message}`);
     alog.warn(`SMTP test failed: ${why}`);
     throw Object.assign(new Error(why), { status: 400 });
   }
