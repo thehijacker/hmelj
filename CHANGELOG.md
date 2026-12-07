@@ -9,6 +9,14 @@ set when the release is tagged — entries are never given one in advance.
 
 ## Unreleased
 
+### fixed: Exchange (EWS) folder sync failing on a message with a numeric subject ("text.toLowerCase is not a function")
+
+### fixed: "Same server as IMAP" sent SMTP to the IMAP port, and the failure was reported as wrong credentials (#12)
+
+### added: German UI language, and the attachment reminder understands German (#13)
+
+### fixed: dropdown options were unreadable in the dark and midnight themes (#14)
+
 ## 1.1.9 — 2026-11-03
 
 ### Sign in with mailbox credentials (optional, IMAP_LOGIN_HOST): users and accounts are created on first sign-in
