@@ -25,6 +25,7 @@ import { runAsAccount, userKey } from './session.js';
 import * as imap from './imapClient.js';
 import * as ews from './ewsClient.js';
 import * as graph from './graphClient.js';
+import * as jmap from './jmapClient.js';
 // Only for an IMAP account that signs in instead of storing a password (Gmail).
 import * as oauth from './oauth.js';
 import { log } from './log.js';
@@ -52,9 +53,16 @@ function isWatching(accountId) { return watchers.has(accountId); }
 
 /** Start watching this account, if it isn't already. Idempotent. */
 export function startWatching(user, account) {
-  const existing = watchers.get(account.id);
-  if (existing) { existing.user = user; existing.account = account; return; }
   const Watcher = WATCHERS[account.type] || ImapIdleWatcher;
+  const existing = watchers.get(account.id);
+  // Same kind of watcher: just refresh what it knows. A different kind means the
+  // account switched protocol (IMAP <-> JMAP, see accounts.js#saveAccount) —
+  // the old watcher would keep dialling a server the account no longer uses,
+  // so it is stopped and replaced.
+  if (existing && existing instanceof Watcher && existing.constructor === Watcher) {
+    existing.user = user; existing.account = account; return;
+  }
+  if (existing) stopWatching(account.id);
   const w = new Watcher(user, account);
   watchers.set(account.id, w);
   w.start();
@@ -104,14 +112,26 @@ class BaseWatcher {
 
   cleanup() { /* subclasses */ }
 
+  /** Still the watcher the scheduler holds for this account? One that has been
+   *  replaced or removed without being told (an orphan) must not go on
+   *  reconnecting forever — on 2026-12-07 an IMAP watcher kept retrying, with
+   *  growing backoff, beside the JMAP watcher that had replaced it. */
+  isCurrent() { return watchers.get(this.account.id) === this; }
+
   onFailure(e) {
     if (this.stopped) return;
+    if (!this.isCurrent()) {
+      ilog.debug(`${this.account.label}: stale ${this.describe()} watcher stopped`);
+      this.stopped = true;
+      this.cleanup();
+      return;
+    }
     this.failures += 1;
     const delay = Math.min(BACKOFF_MAX_MS, BACKOFF_BASE_MS * 2 ** (this.failures - 1));
     ilog.warn(`${this.account.label}: live monitoring dropped (${e?.message || e}) — retrying in ${Math.round(delay / 1000)}s (the account's regular poll still covers it meanwhile)`);
     this.cleanup();
     clearTimeout(this.retryTimer);
-    this.retryTimer = setTimeout(() => { if (!this.stopped) this.start(); }, delay);
+    this.retryTimer = setTimeout(() => { if (!this.stopped && this.isCurrent()) this.start(); }, delay);
     this.retryTimer.unref?.();
   }
 
@@ -359,6 +379,69 @@ class GraphWatcher extends BaseWatcher {
   }
 }
 
+/**
+ * JMAP (Stalwart and friends), by the server's own push channel: an
+ * event-source stream that announces every state change in the account within
+ * about a second — the true equivalent of IDLE, over plain HTTPS.
+ *
+ * A JMAP state event says THAT something changed, not what. So each burst is
+ * followed by one tiny Mailbox/get of the Inbox counts: a changed total is new
+ * (or removed) mail, a changed unread count alone is a flag change — which is
+ * how the 'mail'/'flags' distinction sync.js relies on (see notify above) gets
+ * made here. A change elsewhere in the account (mail filed into another
+ * folder, a flag on a Sent message) moves neither count and wakes nothing:
+ * other folders are the account's regular poll's job, as with IMAP IDLE.
+ */
+class JmapWatcher extends BaseWatcher {
+  describe() { return 'JMAP push'; }
+
+  async run() {
+    this.stopped = false;
+    const counts = () => runAsAccount(this.user, this.account.id, () => jmap.folderCounts(), { purpose: 'sync' });
+    let last = await counts();
+    let checking = null;
+    let again = false;
+    const check = async () => {
+      if (checking) { again = true; return; }
+      checking = (async () => {
+        do {
+          again = false;
+          try {
+            const now = await counts();
+            if (now.total !== last.total) this.notify('INBOX', 'mail');
+            else if (now.unseen !== last.unseen) this.notify('INBOX', 'flags');
+            last = now;
+          } catch (e) {
+            ilog.debug(`${this.account.label}: JMAP count check failed: ${e.message}`);
+          }
+        } while (again && !this.stopped);
+      })();
+      await checking;
+      checking = null;
+    };
+    await new Promise((resolve, reject) => {
+      runAsAccount(this.user, this.account.id, () => jmap.openEventStream({
+        onChange: () => { if (!this.stopped) check(); },
+        onClose: (err) => {
+          this.closeStream = null;
+          if (this.stopped) resolve();
+          else reject(err || new Error('push channel closed'));
+        },
+      }), { purpose: 'sync' }).then((close) => {
+        this.closeStream = close;
+        this.failures = 0; // connected: clears any earlier backoff
+        ilog.debug(`${this.account.label}: JMAP push channel open`);
+        if (this.stopped) close();
+      }, reject);
+    });
+  }
+
+  cleanup() {
+    try { this.closeStream?.(); } catch { /* already gone */ }
+    this.closeStream = null;
+  }
+}
+
 // Anything without an entry here is an IMAP account — accounts stored before
 // EWS existed carry no `type` field at all.
-const WATCHERS = { ews: EwsWatcher, graph: GraphWatcher };
+const WATCHERS = { ews: EwsWatcher, graph: GraphWatcher, jmap: JmapWatcher };

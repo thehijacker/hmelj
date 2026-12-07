@@ -28,6 +28,7 @@ import { log } from './log.js';
 // has both modules fully evaluated by the time either is actually invoked.
 import { testConnection as ewsTestConnection } from './ewsClient.js';
 import { testConnection as graphTestConnection } from './graphClient.js';
+import { testConnection as jmapTestConnection } from './jmapClient.js';
 // Same deliberate cycle, for the same reason — oauth.js imports encrypt/decrypt
 // and updateOAuthTokens from here, and everything below only touches it from
 // inside a function body.
@@ -172,12 +173,14 @@ function saveOwn(list) { saveRawFor(currentUser().viewerKey, list); }
  * lock anyone out of the one they have. OAuth sign-in accounts take their
  * endpoints from an admin-configured provider and are not checked.
  */
-function checkMailHosts({ type, oauthProvider, imapIn, smtpIn, ews }, prev = null) {
-  const had = new Set([prev?.imap?.host, prev?.smtp?.host, prev?.ews?.url && hostOfUrl(prev.ews.url)]
+function checkMailHosts({ type, oauthProvider, imapIn, smtpIn, ews, jmap }, prev = null) {
+  const had = new Set([prev?.imap?.host, prev?.smtp?.host, prev?.ews?.url && hostOfUrl(prev.ews.url),
+    prev?.jmap?.url && hostOfUrl(jmapUrlOf(prev.jmap.url))]
     .filter(Boolean).map((h) => String(h).toLowerCase()));
   const check = (h) => { if (h && !had.has(String(h).toLowerCase())) assertAllowedHost(h); };
   if (type === 'graph' || oauthProvider) return;
   if (type === 'ews') { check(hostOfUrl(ews?.url) || ews?.url || ''); return; }
+  if (type === 'jmap') { check(hostOfUrl(jmapUrlOf(jmap?.url)) || jmap?.url || ''); return; }
   check(imapIn?.host);
   if (smtpIn && !smtpIn.sameServer) check(smtpIn.host || imapIn?.host);
 }
@@ -204,6 +207,13 @@ function effectiveSmtp(a) {
     secure: same ? same.secure : smtp.secure,
     user: smtp.sameCredentials ? imap.user : smtp.user,
   };
+}
+
+/** A JMAP server address as typed ("mail.example.com") → a URL hostOfUrl can
+ *  read. jmapClient.js applies the same https default when it connects. */
+function jmapUrlOf(url) {
+  const raw = String(url || '').trim();
+  return !raw || /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
 }
 
 /** One account, without secrets — safe to send to the frontend. Shared by
@@ -235,6 +245,10 @@ function stripSecrets(a) {
   if (a.type === 'ews') {
     const { ews, ...rest } = a;
     return { ...rest, ews: { url: ews.url, domain: ews.domain, user: ews.user, tlsRejectUnauthorized: ews.tlsRejectUnauthorized } };
+  }
+  if (a.type === 'jmap') {
+    const { jmap, ...rest } = a;
+    return { ...rest, jmap: { url: jmap?.url || '', user: jmap?.user || '', tlsRejectUnauthorized: jmap?.tlsRejectUnauthorized !== false } };
   }
   // An IMAP account signed in with OAuth (Gmail) keeps a refresh token where
   // the password would be — rebuilt display-only here for the same reason the
@@ -489,6 +503,9 @@ function getAccountFrom(list, accountId) {
   if (a.type === 'ews') {
     return { ...a, ews: { ...a.ews, pass: decrypt(a.ews.pass) } };
   }
+  if (a.type === 'jmap') {
+    return { ...a, jmap: { ...a.jmap, pass: a.jmap?.pass ? decrypt(a.jmap.pass) : '' } };
+  }
   const imapPass = decrypt(a.imap.pass);
   return {
     ...a,
@@ -606,11 +623,13 @@ export function saveAccount(input, existingId = null) {
   const list = loadOwn();
   const idx = existingId ? list.findIndex((a) => a.id === existingId) : -1;
   const prev = idx >= 0 ? list[idx] : null;
-  // Editing never sends `type` again (the wizard doesn't let you change an
-  // account's type after creation — the two field sets share nothing), so
-  // it has to come from the existing row then; only a genuinely new account
+  // An ordinary edit sends the account's own type back (or none at all, from
+  // older callers), so it comes from the existing row then; a new account
   // supplies it fresh, defaulting to 'imap' so old callers/stored accounts
-  // (every account that predates EWS support) keep working unchanged.
+  // (every account that predates EWS support) keep working unchanged. The one
+  // real change of type is IMAP <-> JMAP — the same server and login over a
+  // different protocol, which the wizard offers as a switch (see
+  // protocolChanged below).
   const type = input.type || prev?.type || 'imap';
 
   // An IMAP account can authenticate with an OAuth sign-in instead of a
@@ -649,7 +668,7 @@ export function saveAccount(input, existingId = null) {
       secure: prev?.smtp?.secure ?? d.smtpSecure,
     }
     : (input.smtp || {});
-  checkMailHosts({ type, oauthProvider, imapIn, smtpIn, ews: input.ews }, prev);
+  checkMailHosts({ type, oauthProvider, imapIn, smtpIn, ews: input.ews, jmap: input.jmap }, prev);
 
   const acc = {
     id: prev?.id || crypto.randomUUID(),
@@ -674,6 +693,16 @@ export function saveAccount(input, existingId = null) {
         pass: input.ews.pass ? encrypt(input.ews.pass) : (prev?.ews ? prev.ews.pass : encrypt('')),
         tlsRejectUnauthorized: input.ews.tlsRejectUnauthorized !== false,
       },
+    } : type === 'jmap' ? {
+      jmap: {
+        url: String(input.jmap?.url || '').trim(),
+        user: input.jmap?.user || input.email,
+        // A blank password keeps the stored one — and when an IMAP account is
+        // being switched to JMAP in place, the stored one is its IMAP password
+        // (same server, same login), so nobody has to type it again.
+        pass: input.jmap?.pass ? encrypt(input.jmap.pass) : (prev?.jmap?.pass || prev?.imap?.pass || encrypt('')),
+        tlsRejectUnauthorized: input.jmap?.tlsRejectUnauthorized !== false,
+      },
     } : {
       // Only present for an OAuth-signed-in IMAP account; a password account
       // never grows this key, so `a.oauth` is also how every other code path
@@ -684,8 +713,9 @@ export function saveAccount(input, existingId = null) {
         port: +imapIn.port || 993,
         secure: imapIn.secure !== false,
         user: imapIn.user || input.email,
-        // keep previous password when the edit form leaves it blank
-        pass: imapIn.pass ? encrypt(imapIn.pass) : (prev?.imap ? prev.imap.pass : encrypt('')),
+        // keep previous password when the edit form leaves it blank — or, for a
+        // JMAP account being switched back to IMAP, its JMAP password
+        pass: imapIn.pass ? encrypt(imapIn.pass) : (prev?.imap ? prev.imap.pass : (prev?.jmap?.pass || encrypt(''))),
         tlsRejectUnauthorized: imapIn.tlsRejectUnauthorized !== false,
       },
       smtp: (() => {
@@ -798,6 +828,21 @@ export function saveAccount(input, existingId = null) {
   if (idx >= 0) list[idx] = acc; else list.push(acc);
   saveOwn(list); // pairs with the loadOwn() this function opened with
 
+  // Switched protocol in place (IMAP <-> JMAP): the account keeps its id, so
+  // identities, filters, folder settings, shares, follow-ups and snoozes all
+  // carry over — but every cached message is keyed by the OLD protocol's uid,
+  // which means nothing to the new one. The cache is disposable by contract,
+  // so it goes and the next sync fills it again. Deliberately NOT reset: the
+  // filter marks (filterState.js), which are arrival TIMES rather than uids
+  // and so stay true — resetting them would re-run every filter over all the
+  // re-downloaded mail. The live connection, session and watcher are dropped
+  // by the route (index.js), which owns them.
+  const protocolChanged = !!prev && (prev.type || 'imap') !== type;
+  if (protocolChanged) {
+    deleteAccountCache(currentUser().userKey, acc.id);
+    alog.info(`Mail account "${acc.label}" (${acc.id}) switched from ${prev.type || 'imap'} to ${type} — its cached mail will be downloaded again`);
+  }
+
   // Only now that the tokens are safely on disk is the sign-in spent — the
   // wizard's "Test & save" reads the same flow twice (probe, then save), and
   // a save that threw would otherwise leave the user with no way back except
@@ -811,6 +856,8 @@ export function saveAccount(input, existingId = null) {
     ? `graph=${acc.graph.provider}/${acc.graph.signedInAs || acc.email}`
     : type === 'ews'
       ? `ews=${acc.ews.url}`
+      : type === 'jmap'
+        ? `jmap=${acc.jmap.url} user=${acc.jmap.user}`
       : `imap=${acc.imap.host}:${acc.imap.port} smtp=${acc.smtp.sameServer ? 'same as imap' : acc.smtp.host + ':' + acc.smtp.port}`
         + (acc.oauth ? ` auth=xoauth2/${acc.oauth.provider}` : '');
   alog.info(`${isNew ? 'Created' : 'Updated'} mail account "${acc.label}" (${acc.id}) ${connSummary}`);
@@ -1073,8 +1120,36 @@ export async function testConnection(input) {
 
   checkMailHosts({
     type: input.type || 'imap', oauthProvider: input.oauth?.provider || '',
-    imapIn: input.imap, smtpIn: input.smtp, ews: input.ews,
+    imapIn: input.imap, smtpIn: input.smtp, ews: input.ews, jmap: input.jmap,
   }, input.id ? getAccount(input.id) : null);
+
+  // A password left blank on an edit means "the stored one". The wizard only
+  // sends `id` with a blank password when it is switching an account between
+  // IMAP and JMAP, where the stored password — of either kind — is the same
+  // server login and is what the test has to use.
+  const storedPass = () => {
+    if (!input.id) return '';
+    const stored = getAccount(input.id);
+    return stored.jmap?.pass || stored.imap?.pass || '';
+  };
+
+  if (input.type === 'jmap') {
+    const creds = {
+      url: String(input.jmap?.url || '').trim(),
+      user: input.jmap?.user || input.email,
+      pass: input.jmap?.pass || storedPass(),
+      tlsRejectUnauthorized: input.jmap?.tlsRejectUnauthorized !== false,
+    };
+    alog.debug(`Testing connection: jmap=${creds.url} user=${creds.user}`);
+    try {
+      const special = await jmapTestConnection(creds);
+      alog.debug(`JMAP test OK for ${creds.url}, special=`, special);
+      return { ok: true, ...special };
+    } catch (e) {
+      alog.warn(`JMAP test failed for ${creds.url}:`, e.message);
+      throw Object.assign(e, { status: e.status || 400 });
+    }
+  }
 
   if (input.type === 'ews') {
     alog.debug(`Testing connection: ews=${input.ews.url} user=${input.ews.user || input.email} domain=${input.ews.domain || '(none)'}`);
@@ -1107,7 +1182,7 @@ export async function testConnection(input) {
   }
   const imapIn = d
     ? { host: d.host, port: d.port, secure: d.secure, user: input.email, tlsRejectUnauthorized: true }
-    : (input.imap || {});
+    : { ...(input.imap || {}), pass: input.imap?.pass || storedPass() };
 
   alog.debug(`Testing connection: imap=${imapIn.host}:${imapIn.port} user=${imapIn.user || input.email} auth=${oauthProvider ? 'xoauth2/' + oauthProvider : 'password'} smtp.sameServer=${!!input.smtp?.sameServer} smtp.sameCredentials=${!!input.smtp?.sameCredentials}`);
   const imapOpts = {

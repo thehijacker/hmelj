@@ -7,15 +7,19 @@ manual work, the minor when features are added, the patch for fixes.
 Work that has not been released yet collects under **Unreleased**. The version number is
 set when the release is tagged — entries are never given one in advance.
 
-## Unreleased
+## 1.2.0 — 2026-12-07
 
-### fixed: Exchange (EWS) folder sync failing on a message with a numeric subject ("text.toLowerCase is not a function")
+### JMAP accounts (Stalwart): reading, sending, push and out-of-office over JMAP; an IMAP account can be switched to JMAP in place
 
-### fixed: "Same server as IMAP" sent SMTP to the IMAP port, and the failure was reported as wrong credentials (#12)
+### German UI language, and the attachment reminder understands German (#13)
 
-### added: German UI language, and the attachment reminder understands German (#13)
+### Security: a forged X-Forwarded-For could get around the login lockout. Behind a reverse proxy, set TRUST_PROXY (e.g. 1) — see .env.example
 
-### fixed: dropdown options were unreadable in the dark and midnight themes (#14)
+### Fixed: "Same server as IMAP" sent SMTP to the IMAP port, and the failure was reported as wrong credentials (#12)
+
+### Fixed: Exchange (EWS) folder sync failing on a message with a numeric subject
+
+### Fixed: dropdown options were unreadable in the dark and midnight themes (#14)
 
 ## 1.1.9 — 2026-11-03
 

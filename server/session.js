@@ -556,18 +556,32 @@ export function clearSessionCookie(res) {
 }
 
 /* ---------- login rate limiting (per IP, in memory) ---------- */
+// Keyed on req.ip, which is only trustworthy because index.js no longer trusts
+// every X-Forwarded-For hop (see config.trustProxy).
 const attempts = new Map();
 const MAX_ATTEMPTS = 5;
 const LOCKOUT_MS = 60e3;
+// Failures older than this are forgotten, so five typos spread over a month
+// do not add up to a lockout, and an address that stops trying is dropped.
+const ATTEMPT_WINDOW_MS = 15 * 60e3;
 
 export function loginAllowed(ip) {
   const a = attempts.get(ip);
   return !a || !a.until || Date.now() >= a.until;
 }
 export function loginFailed(ip) {
-  const a = attempts.get(ip) || { count: 0, until: 0 };
+  const now = Date.now();
+  let a = attempts.get(ip);
+  if (!a || now - a.last > ATTEMPT_WINDOW_MS) a = { count: 0, until: 0, last: now };
   a.count += 1;
-  if (a.count >= MAX_ATTEMPTS) { a.until = Date.now() + LOCKOUT_MS; a.count = 0; }
+  a.last = now;
+  if (a.count >= MAX_ATTEMPTS) { a.until = now + LOCKOUT_MS; a.count = 0; }
   attempts.set(ip, a);
 }
 export function loginSucceeded(ip) { attempts.delete(ip); }
+
+// The map only ever grew; every address that once mistyped stayed in it.
+setInterval(() => {
+  const now = Date.now();
+  for (const [ip, a] of attempts) if (now >= a.until && now - a.last > ATTEMPT_WINDOW_MS) attempts.delete(ip);
+}, 5 * 60e3).unref();

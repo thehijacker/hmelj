@@ -86,6 +86,7 @@ over this connection, and installing it as a PWA requires HTTPS.
 - **Gmail** — an app password, or *Sign in with Google* (OAuth2 / XOAUTH2)
 - **Microsoft 365 & Outlook.com** — OAuth sign-in, then Microsoft Graph rather than IMAP (which is off by default on personal accounts and cannot be turned on from here)
 - **Exchange (EWS)** — on-premises Exchange over NTLM
+- **JMAP** — Stalwart and other JMAP servers: reading, sending, push and out-of-office over one HTTPS connection; an existing IMAP account can be switched to JMAP in place
 - **Multi-user** — separate Hmelj logins, each with their own mailboxes, settings and filters
 - **Unified views** — merged Inbox and Sent, coloured per-account chips, per-account unread counts
 - **Per-account monitoring** — IMAP IDLE for instant delivery, or a poll interval from 30 seconds to 15 minutes. Settings says whether a live account is *actually* connected, so a server that quietly refuses IDLE shows up as **live: reconnecting** rather than as mail that is mysteriously late
@@ -121,7 +122,7 @@ over this connection, and installing it as a PWA requires HTTPS.
 - **Before it goes out** — three checks, each switchable: "you said it was attached, and nothing is", "you replied to one of nine", and "this one has no subject". The first reads English and Slovenian, including forms typed without šumniki, and reads only your own text — never the quoted original
 - **Attachments** by button, by drag-and-drop, or by pasting — a screenshot pasted into the body goes inline, sent as a real embedded part rather than a `data:` URL that most webmail would strip
 - **Draft autosave**, Cc/Bcc, read-receipt request, and a **priority** button whose arrow and colour say which of the three is set. The composer also remembers whether you keep it enlarged, and fills the screen on a phone
-- **Out of office** — per account, with dates. Exchange accounts use Exchange's own automatic replies (they keep going out while Hmelj is down); Gmail, IMAP and Microsoft 365 accounts are answered by Hmelj, once per sender, never to mailing lists or other robots
+- **Out of office** — per account, with dates. Exchange and JMAP accounts use the server's own automatic replies (they keep going out while Hmelj is down); Gmail, IMAP and Microsoft 365 accounts are answered by Hmelj, once per sender, never to mailing lists or other robots
 - **Follow-up reminders** — choose ⏰ when sending, and if nobody has answered in 1–7 days the message turns up under *Follow up* with a notification. Reminders still waiting are listed there too, and can be moved or cancelled. A reply clears it on its own; nothing is written into your mailbox
 - **A reply you started is marked in the list** — the ✎ against a message you began answering and left, with *Continue* or *Discard* on its menu, so an unfinished reply is not something you have to remember on your own
 - **Attachments stay in view** — the files on a message sit just above Send rather than under the quoted thread, so attaching one to a long reply is something you can see happened
@@ -205,6 +206,7 @@ All configuration is environment variables; every one is optional.
 | `ATTACHMENT_CACHE_MB` | `32` | RAM held aside for already-extracted attachment bytes. `0` disables it |
 | `LOG` | `info` | `error` \| `warn` \| `info` \| `debug` |
 | `HMELJ_PUBLIC_URL` | derived | Public base URL. Set it if a proxy rewrites the host — OAuth needs it, and it is also the CalDAV/CardDAV address Hmelj tells you to subscribe at |
+| `TRUST_PROXY` | unset (trust no one) | Behind a reverse proxy, set it so each visitor's own address reaches the login lockout and the logs: `1` for one proxy hop, or the proxy's address/subnet (`172.18.0.1`, `loopback`). Never `true` — that lets any client pick its own address |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | — | Web Push. Generate with `npm run vapid-keys`; notifications stay off until set |
 | `PUSH_TTL_SECONDS` | `900` | How long a push service may hold a notification for an unreachable device |
 | `FCM_SERVICE_ACCOUNT_PATH` | `DATA_DIR/fcm-service-account.json` | Firebase key for Android app push |
@@ -285,7 +287,7 @@ one) `npm install` compiles it from source, so a C++ compiler and Python need to
 
 **Architecture** — `server/` is an Express app: `index.js` (routes and the HTML sanitiser),
 `session.js` (users, sessions, per-request context), `accounts.js` (mail accounts, encrypted
-credentials), `imapClient.js` / `graphClient.js` / `ewsClient.js` (the three backends behind
+credentials), `imapClient.js` / `graphClient.js` / `ewsClient.js` / `jmapClient.js` (the four backends behind
 one interface in `mailClient.js`), `smtpClient.js`, `cache.js` (SQLite), `sync.js` (the
 poller), `idle.js` (live watchers), `filters.js`, `push.js`, `oauth.js`, `calendar*.js` and
 `dav/` (calendars, contacts, and Hmelj's own CalDAV/CardDAV server), `snooze.js`,
@@ -305,6 +307,8 @@ are written to be read, and several of them record the bug that produced them.
 
 Issues and pull requests are welcome. Run `npm test` before opening one — the suites are plain
 Node scripts with no framework, and they are fast.
+
+Found a security problem? Please report it privately, not as an issue — see [SECURITY.md](SECURITY.md).
 
 ## License
 

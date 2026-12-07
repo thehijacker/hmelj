@@ -7,6 +7,9 @@
 // the form is simply written to Exchange (ewsClient.js#setOof) and Exchange
 // does the rest. The JSON file here only remembers what the form said.
 //
+// A JMAP account (Stalwart) is the same deal as Exchange: the form is written
+// to the server's VacationResponse (jmapClient.js#setOof) and the server sends.
+//
 // IMAP (Gmail included) and Microsoft Graph accounts get replies Hmelj sends
 // itself, from the sync loop's new-mail path (sync.js → maybeReply). Graph has
 // automatic replies too, but reaching them needs the MailboxSettings.ReadWrite
@@ -110,7 +113,8 @@ export const isRobotAddress = (address) => ROBOT.test(String(address || ''));
  * INBOX, inside that account's context. Never throws into the sync loop.
  */
 export async function maybeReply(uKey, account, folder, messages) {
-  if (account.ews || folder !== 'INBOX' || !messages?.length) return;
+  // Exchange and JMAP servers send their own replies (see index.js#oooVia).
+  if (account.ews || account.jmap || folder !== 'INBOX' || !messages?.length) return;
   const rec = load(uKey, account.id);
   if (!isActive(rec)) return;
   const mine = myAddressesFor(uKey);

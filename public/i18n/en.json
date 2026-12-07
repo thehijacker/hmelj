@@ -1597,7 +1597,19 @@
     "The envelopes the message list is drawn from. Small, and what makes the list instant.": "The envelopes the message list is drawn from. Small, and what makes the list instant.",
     "For searching inside messages, on the accounts where it is switched on.": "For searching inside messages, on the accounts where it is switched on.",
     "Events from every calendar you show.": "Events from every calendar you show.",
-    "Filter bookkeeping and the error log.": "Filter bookkeeping and the error log."
+    "Filter bookkeeping and the error log.": "Filter bookkeeping and the error log.",
+    "JMAP (Stalwart and other JMAP servers)": "JMAP (Stalwart and other JMAP servers)",
+    "Switch this account to JMAP": "Switch this account to JMAP",
+    "For a server that also speaks JMAP, such as Stalwart. The account keeps its identities, signatures, filters and folder settings; only its cached mail is downloaded again.": "For a server that also speaks JMAP, such as Stalwart. The account keeps its identities, signatures, filters and folder settings; only its cached mail is downloaded again.",
+    "JMAP server": "JMAP server",
+    "Reads, sends, searches and files mail over JMAP — one HTTPS connection, no separate SMTP server. Live monitoring uses the server's own push, and out-of-office replies are sent by the server. The server address is enough; Hmelj finds the rest at /.well-known/jmap.": "Reads, sends, searches and files mail over JMAP — one HTTPS connection, no separate SMTP server. Live monitoring uses the server's own push, and out-of-office replies are sent by the server. The server address is enough; Hmelj finds the rest at /.well-known/jmap.",
+    "Switch back to IMAP + SMTP": "Switch back to IMAP + SMTP",
+    "Keeps the account and its settings; fill in the IMAP and SMTP servers below. A blank password keeps the current one.": "Keeps the account and its settings; fill in the IMAP and SMTP servers below. A blank password keeps the current one.",
+    "Live keeps the server's JMAP push channel open and notifies you within about a second. Everything else checks on a timer — pick a longer one for mailboxes you do not need to hear about immediately.": "Live keeps the server's JMAP push channel open and notifies you within about a second. Everything else checks on a timer — pick a longer one for mailboxes you do not need to hear about immediately.",
+    "Check the JMAP server address, then press Test & save. The cached mail of this account will be downloaded again.": "Check the JMAP server address, then press Test & save. The cached mail of this account will be downloaded again.",
+    "Fill in the IMAP and SMTP servers, then press Test & save. The cached mail of this account will be downloaded again.": "Fill in the IMAP and SMTP servers, then press Test & save. The cached mail of this account will be downloaded again.",
+    "E-mail, JMAP server URL and password are required": "E-mail, JMAP server URL and password are required",
+    "Saved on your mail server, which sends the replies itself — they keep going out even when Hmelj is not running, and the server's own web interface shows the same setting.": "Saved on your mail server, which sends the replies itself — they keep going out even when Hmelj is not running, and the server's own web interface shows the same setting."
   },
   "prefixes": [
     [

@@ -35,6 +35,15 @@ function readImapLogin() {
     admins: String(process.env.IMAP_LOGIN_ADMINS || '').split(',').map((a) => a.trim().toLowerCase()).filter(Boolean),
   };
 }
+/** TRUST_PROXY → Express's 'trust proxy' value; see `trustProxy` below. */
+function readTrustProxy(raw) {
+  const v = String(raw ?? '').trim();
+  if (!v || /^(false|no|off|0)$/i.test(v)) return false;
+  if (/^\d+$/.test(v)) return Number(v);
+  if (/^(true|yes|on)$/i.test(v)) return true; // allowed, but warned about at startup (index.js)
+  return v.split(',').map((x) => x.trim()).filter(Boolean);
+}
+
 const imapLogin = readImapLogin();
 
 /**
@@ -120,6 +129,19 @@ export const config = {
   // X-Forwarded-Proto/X-Forwarded-Host/Host, which is right for the common
   // nginx/Caddy setup — set it explicitly if that guess ever comes out wrong.
   publicUrl: (process.env.HMELJ_PUBLIC_URL || '').replace(/\/+$/, ''),
+  // Which reverse proxies may say who the client is (Express's 'trust proxy').
+  // It decides req.ip, which the login lockout and the "Login failed … from"
+  // log lines key on. Trusting EVERY hop (the old hard-coded `true`) let any
+  // client pick its own address with an X-Forwarded-For header: unlimited
+  // password guessing, locking out someone else's address, forged log lines.
+  // So nobody is trusted unless this says so:
+  //   unset / false → the socket address (Hmelj reached directly)
+  //   a number      → that many proxy hops (1 for one nginx/Caddy/Traefik)
+  //   anything else → proxy addresses/subnets, comma-separated
+  //                   ("loopback", "172.18.0.1", "10.0.0.0/8")
+  // The Secure cookie flag and the OAuth redirect URL read X-Forwarded-Proto
+  // and -Host themselves, so they do not depend on this.
+  trustProxy: readTrustProxy(process.env.TRUST_PROXY),
   // Web Push (server/push.js) — background "new mail" notifications, even
   // with Hmelj fully closed. Generate a keypair once with `npm run
   // vapid-keys` and set both here; changing them later invalidates every

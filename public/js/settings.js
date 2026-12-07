@@ -542,6 +542,10 @@ const Settings = (() => {
   // in: turns the open form back into a plain IMAP one for this save only (the
   // account keeps its id — see server/accounts.js's `oauth: null` handling).
   let wizardRevert = false;
+  // Switching an existing account between IMAP and JMAP in place ('jmap' or
+  // 'imap'), or null. Like wizardRevert, only the form changes until "Test &
+  // save"; the server then keeps the account's id and refetches its mail.
+  let wizardSwitch = null;
   let accountStatuses = {}; // accountId -> {lastSyncedAt, syncing, lastError} — from /api/sync/status
   let statusPollTimer = null;
   // Resolved by the inline wizard (save -> the account, cancel/back -> null)
@@ -595,7 +599,7 @@ const Settings = (() => {
   }
 
   function accountCard(a) {
-    const serverLabel = a.type === 'graph' ? 'Microsoft Graph' : (a.type === 'ews' ? a.ews.url : a.imap.host);
+    const serverLabel = a.type === 'graph' ? 'Microsoft Graph' : (a.type === 'ews' ? a.ews.url : (a.type === 'jmap' ? `JMAP · ${a.jmap.url}` : a.imap.host));
     // Microsoft keeps its sign-in in `graph`, a Gmail/XOAUTH2 IMAP account in
     // `oauth` (see server/accounts.js) — everything below is identical for both.
     const signIn = a.graph || a.oauth;
@@ -822,6 +826,8 @@ const Settings = (() => {
     const fld = (label, html, hint = '') => `<label class="set-field"><span class="set-label">${esc(label)}</span>${html}${hint ? `<span class="set-hint">${esc(hint)}</span>` : ''}</label>`;
     const how = cur.via === 'exchange'
       ? I18n.t('Saved on Exchange, which sends the replies itself — they keep going out even when Hmelj is not running, and Outlook shows the same setting.')
+      : cur.via === 'server'
+        ? I18n.t('Saved on your mail server, which sends the replies itself — they keep going out even when Hmelj is not running, and the server\'s own web interface shows the same setting.')
       : I18n.t('Hmelj sends the replies as new mail arrives, so they go out only while Hmelj is running. Each sender gets one reply; mailing lists, newsletters and other automatic mail never do.');
     const bodyHtml = `
       <label class="set-field" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="ooo-on" ${cur.enabled ? 'checked' : ''}> ${esc(I18n.t('Send an out-of-office reply'))}</label>
@@ -1034,8 +1040,10 @@ const Settings = (() => {
       API.allowedMailHosts().then((r) => r.hosts).catch(() => null),
     ]);
     const v = (x, d = '') => escAttr(x ?? d);
-    const sameServer = e ? !!e.smtp?.sameServer : true;
-    const sameCreds = e ? !!e.smtp?.sameCredentials : true;
+    // A JMAP account has no SMTP block — switching it back to IMAP starts from
+    // the same defaults a new account gets.
+    const sameServer = e?.smtp ? !!e.smtp.sameServer : true;
+    const sameCreds = e?.smtp ? !!e.smtp.sameCredentials : true;
     // Same default the server itself would pick on save if none is sent —
     // keeps the picker's initial selection consistent with reality.
     const defaultColor = e?.color || ACCOUNT_COLORS[state.accounts.length % ACCOUNT_COLORS.length];
@@ -1059,7 +1067,9 @@ const Settings = (() => {
       email: e?.oauth?.signedInAs || e?.graph?.signedInAs || '',
     };
     wizardRevert = false;
+    wizardSwitch = null;
     const typeLabel = {
+      jmap: I18n.t('JMAP (Stalwart and other JMAP servers)'),
       ews: I18n.t('Exchange (EWS)'),
       graph: I18n.t('Microsoft (Outlook / Microsoft 365)'),
       gmail: I18n.t('Gmail (sign in with Google)'),
@@ -1077,7 +1087,7 @@ const Settings = (() => {
       <div class="wiz-grid">
         <div class="full"><label>${I18n.t('Account type')}</label>
           ${e ? `<div class="set-hint" id="w-type-label" style="margin:4px 0 0">${typeLabel[type]}</div>`
-              : sel('w-type', [['imap', I18n.t('IMAP + SMTP')], ['gmail', I18n.t('Gmail (sign in with Google)')], ['graph', I18n.t('Microsoft (Outlook / Microsoft 365)')], ['ews', I18n.t('Exchange (EWS)')]], 'imap')}
+              : sel('w-type', [['imap', I18n.t('IMAP + SMTP')], ['gmail', I18n.t('Gmail (sign in with Google)')], ['graph', I18n.t('Microsoft (Outlook / Microsoft 365)')], ['ews', I18n.t('Exchange (EWS)')], ['jmap', I18n.t('JMAP (Stalwart and other JMAP servers)')]], 'imap')}
         </div>
         ${!e ? `<div class="full w-imap-only"><label>Provider</label>
           ${sel('w-preset', [['', I18n.t('Choose to prefill server settings…')], ...wizardPresets.map((p) => [p.id, p.name])], '')}
@@ -1134,6 +1144,10 @@ const Settings = (() => {
             <label class="mini-toggle"><input type="checkbox" id="w-second-conn" ${e?.allowSecondConnection ? 'checked' : ''}> Allow a second connection</label>
             <div class="set-hint" style="margin-top:4px">Lets background sync use its own connection instead of sharing the one interactive requests (opening a message, viewing an attachment) use — opening something no longer waits behind an in-flight sync. Off by default; only turn this on if your provider allows more than one connection per account.</div>
           </div>
+          ${e && type === 'imap' ? `<div class="full w-switch-jmap">
+            <button class="link-btn" id="w-switch-jmap">${I18n.t('Switch this account to JMAP')}</button>
+            <div class="set-hint" style="margin-top:4px">${I18n.t('For a server that also speaks JMAP, such as Stalwart. The account keeps its identities, signatures, filters and folder settings; only its cached mail is downloaded again.')}</div>
+          </div>` : ''}
           <div class="wiz-section">Outgoing mail (SMTP)</div>
           <div class="full w-pass-only">
             <label class="mini-toggle"><input type="checkbox" id="w-samehost" ${sameServer ? 'checked' : ''}> Same server as IMAP</label>
@@ -1162,11 +1176,26 @@ const Settings = (() => {
           <p class="set-hint">${I18n.t('Talks to an on-premises Exchange server over EWS, authenticating with NTLM. Reading, sending, moving, deleting, flagging, search and meeting responses all work; live monitoring is a 15-second pull subscription rather than true push.')}</p>
         </div>
 
+        <div class="w-jmap-fields">
+          <div class="wiz-section">${I18n.t('JMAP server')}</div>
+          <div class="full"><label>${I18n.t('Server URL')}</label><input id="w-jmap-url" value="${v(e?.jmap?.url || (e?.imap?.host ? 'https://' + e.imap.host : ''))}" placeholder="https://mail.example.com"></div>
+          <div><label>Username</label><input id="w-jmap-user" value="${v(e?.jmap?.user || e?.imap?.user)}" placeholder="(defaults to e-mail)"></div>
+          <div><label>Password</label><input id="w-jmap-pass" type="password" placeholder="${e ? '(unchanged)' : ''}"></div>
+          <div class="wiz-check-group">
+            <label class="mini-toggle"><input type="checkbox" id="w-jmap-selfsigned" ${e && (e.jmap?.tlsRejectUnauthorized ?? e.imap?.tlsRejectUnauthorized) === false ? 'checked' : ''}> Allow self-signed certificate</label>
+          </div>
+          <p class="set-hint">${I18n.t('Reads, sends, searches and files mail over JMAP — one HTTPS connection, no separate SMTP server. Live monitoring uses the server\'s own push, and out-of-office replies are sent by the server. The server address is enough; Hmelj finds the rest at /.well-known/jmap.')}</p>
+          ${e && type === 'jmap' ? `<div class="full">
+            <button class="link-btn" id="w-switch-imap">${I18n.t('Switch back to IMAP + SMTP')}</button>
+            <div class="set-hint" style="margin-top:4px">${I18n.t('Keeps the account and its settings; fill in the IMAP and SMTP servers below. A blank password keeps the current one.')}</div>
+          </div>` : ''}
+        </div>
+
         <div class="wiz-section">${I18n.t('New mail')}</div>
         <div class="full">
           <label>${I18n.t('Check for new mail')}</label>
           <select id="w-monitor">
-            <option value="idle" ${monitorValue === 'idle' ? 'selected' : ''}>${I18n.t('Live — as it arrives')}${type === 'ews' ? ' (~15s)' : (type === 'graph' ? ' (~30s)' : '')}</option>
+            <option value="idle" ${monitorValue === 'idle' ? 'selected' : ''}>${I18n.t('Live — as it arrives')}${type === 'ews' ? ' (~15s)' : (type === 'graph' ? ' (~30s)' : (type === 'jmap' ? ' (~1s)' : ''))}</option>
             <option value="30000" ${monitorValue === '30000' ? 'selected' : ''}>${I18n.t('Every 30 seconds')}</option>
             <option value="60000" ${monitorValue === '60000' ? 'selected' : ''}>${I18n.t('Every minute')}</option>
             <option value="120000" ${monitorValue === '120000' ? 'selected' : ''}>${I18n.t('Every 2 minutes')}</option>
@@ -1177,6 +1206,8 @@ const Settings = (() => {
             ? I18n.t('Live asks Exchange every 15 seconds what has actually changed (a pull subscription) — more accurate than a plain timer, which can miss mail on a busy mailbox. True push is not possible over this Exchange connection. Everything else checks on a fixed timer.')
             : type === 'graph'
               ? I18n.t('Live checks your Inbox at Microsoft every 30 seconds — one tiny request per check, well within what Microsoft allows. True push would need this Hmelj to be reachable from the public internet, so it is not used. Everything else checks on a slower fixed timer.')
+            : type === 'jmap'
+              ? I18n.t('Live keeps the server\'s JMAP push channel open and notifies you within about a second. Everything else checks on a timer — pick a longer one for mailboxes you do not need to hear about immediately.')
               : I18n.t('Live keeps one extra connection open to this server (IMAP IDLE) and notifies you within about a second. Everything else checks on a timer — pick a longer one for mailboxes you do not need to hear about immediately.')}
             ${I18n.t('Live accounts still run a slow background check as a safety net.')}</div>
         </div>
@@ -1222,11 +1253,12 @@ const Settings = (() => {
     const gmailOnlyFields = [...body().querySelectorAll('.w-gmail-only')];
     const imapFields = body().querySelector('.w-imap-fields');
     const ewsFields = body().querySelector('.w-ews-fields');
+    const jmapFields = body().querySelector('.w-jmap-fields');
     const oauthFields = body().querySelector('.w-oauth-fields');
     const typeSel = g('w-type');
     // wizardRevert wins: the user asked to go back to a password, so the form
     // has to become the plain IMAP one even though the account still signs in.
-    const currentType = () => (wizardRevert ? 'imap' : (typeSel ? typeSel.value : type));
+    const currentType = () => (wizardRevert ? 'imap' : wizardSwitch || (typeSel ? typeSel.value : type));
     // 'graph' and 'gmail' both sign in; they differ in which providers apply.
     const oauthKind = (t) => (t === 'graph' ? 'graph' : t === 'gmail' ? 'imap' : '');
     const syncType = () => {
@@ -1235,6 +1267,7 @@ const Settings = (() => {
       const showsImapFields = t === 'imap';
       imapFields.hidden = !showsImapFields;
       ewsFields.hidden = t !== 'ews';
+      jmapFields.hidden = t !== 'jmap';
       oauthFields.hidden = !kind;
       graphOnlyFields.forEach((f) => { f.hidden = t !== 'graph'; });
       gmailOnlyFields.forEach((f) => { f.hidden = t !== 'gmail'; });
@@ -1258,10 +1291,13 @@ const Settings = (() => {
         // Google for Gmail) — a picker with a single entry is just noise.
         provSel.closest('div').hidden = wanted.length < 2;
       }
-      if (wizardRevert) {
+      if (wizardRevert || wizardSwitch) {
         const lab = g('w-type-label');
-        if (lab) lab.textContent = typeLabel.imap;
+        if (lab) lab.textContent = typeLabel[wizardSwitch || 'imap'];
       }
+      // The switch link belongs to the type being switched away from.
+      const sj = body().querySelector('.w-switch-jmap');
+      if (sj) sj.hidden = !!wizardSwitch;
       updateOAuthStatus();
     };
 
@@ -1278,6 +1314,24 @@ const Settings = (() => {
       }
       g('w-ipass')?.focus();
     });
+
+    // Switching protocol in place. Nothing is saved until "Test & save", so
+    // going back cancels it; the password field may stay blank — the server
+    // tests and saves with the stored one (accounts.js#testConnection).
+    const switchTo = (to) => {
+      wizardSwitch = to;
+      syncType();
+      const status = g('w-status');
+      if (status) {
+        status.className = 'wiz-status';
+        status.textContent = to === 'jmap'
+          ? I18n.t('Check the JMAP server address, then press Test & save. The cached mail of this account will be downloaded again.')
+          : I18n.t('Fill in the IMAP and SMTP servers, then press Test & save. The cached mail of this account will be downloaded again.');
+      }
+      g(to === 'jmap' ? 'w-jmap-url' : 'w-ihost')?.focus();
+    };
+    g('w-switch-jmap')?.addEventListener('click', () => switchTo('jmap'));
+    g('w-switch-imap')?.addEventListener('click', () => switchTo('imap'));
 
     // "Same server / credentials as IMAP" each show/hide their own subset of
     // fields (not just disable — unchecking should visibly reveal the
@@ -1420,9 +1474,9 @@ const Settings = (() => {
     // is also how an existing one is recognised here (see renderAccountWizard).
     const wizType = wizardRevert
       ? 'imap'
-      : existingAcc
+      : wizardSwitch || (existingAcc
         ? (existingAcc.oauth ? 'gmail' : existingAcc.type || 'imap')
-        : (g('w-type')?.value || 'imap');
+        : (g('w-type')?.value || 'imap'));
     const isGraph = wizType === 'graph';
     const isGmail = wizType === 'gmail';
     const signsIn = isGraph || isGmail;
@@ -1451,7 +1505,17 @@ const Settings = (() => {
       // An account that signs in has no server fields to read at all — that
       // whole block is hidden for it, and reading it would only pick up empty
       // inputs (and, on an edit, overwrite the stored host with them).
-      ...(signsIn ? {} : type === 'ews' ? {
+      // A protocol switch sends the id so the connection test can fall back to
+      // the stored password when the field is left blank.
+      ...(wizardSwitch && existingAcc ? { id: existingAcc.id } : {}),
+      ...(signsIn ? {} : type === 'jmap' ? {
+        jmap: {
+          url: g('w-jmap-url').value.trim(),
+          user: g('w-jmap-user').value.trim() || g('w-email').value.trim(),
+          pass: g('w-jmap-pass').value,
+          tlsRejectUnauthorized: !g('w-jmap-selfsigned').checked,
+        },
+      } : type === 'ews' ? {
         ews: {
           url: g('w-ews-url').value.trim(),
           domain: g('w-ews-domain').value.trim(),
@@ -1497,6 +1561,12 @@ const Settings = (() => {
         status.textContent = I18n.t('Press the sign-in button first — there is no password to test with.');
         return;
       }
+    } else if (type === 'jmap') {
+      if (!input.email || !input.jmap.url || (!existingAcc && !input.jmap.pass)) {
+        status.className = 'wiz-status err';
+        status.textContent = I18n.t('E-mail, JMAP server URL and password are required');
+        return;
+      }
     } else if (type === 'ews') {
       if (!input.email || !input.ews.url || (!existingAcc && !input.ews.pass)) {
         status.className = 'wiz-status err';
@@ -1522,9 +1592,10 @@ const Settings = (() => {
       let detected = {};
       // An account that signs in always has something to test with: either the
       // sign-in just completed, or the token already stored against it.
-      const canTest = signsIn
+      // A protocol switch is always tested: the server has the stored password.
+      const canTest = signsIn || wizardSwitch
         ? true
-        : (type === 'ews' ? !!input.ews.pass : !!input.imap.pass);
+        : (type === 'ews' ? !!input.ews.pass : type === 'jmap' ? !!input.jmap.pass : !!input.imap.pass);
       if (canTest) detected = await API.testAccount(input);
       const saved = await API.saveAccount({ ...input, ...detected }, existingAcc?.id);
       toast(I18n.t('Mail account saved') + ' ✓');

@@ -1597,7 +1597,19 @@
     "The envelopes the message list is drawn from. Small, and what makes the list instant.": "Die Umschläge, aus denen die Nachrichtenliste aufgebaut wird. Klein, und der Grund, warum die Liste sofort erscheint.",
     "For searching inside messages, on the accounts where it is switched on.": "Zum Durchsuchen von Nachrichten, bei Konten, bei denen es eingeschaltet ist.",
     "Events from every calendar you show.": "Termine aus allen Kalendern, die du anzeigst.",
-    "Filter bookkeeping and the error log.": "Filterverwaltung und Fehlerprotokoll."
+    "Filter bookkeeping and the error log.": "Filterverwaltung und Fehlerprotokoll.",
+    "JMAP (Stalwart and other JMAP servers)": "JMAP (Stalwart und andere JMAP-Server)",
+    "Switch this account to JMAP": "Dieses Konto auf JMAP umstellen",
+    "For a server that also speaks JMAP, such as Stalwart. The account keeps its identities, signatures, filters and folder settings; only its cached mail is downloaded again.": "Für einen Server, der auch JMAP spricht, etwa Stalwart. Das Konto behält seine Identitäten, Signaturen, Filter und Ordnereinstellungen; nur die zwischengespeicherte Mail wird neu heruntergeladen.",
+    "JMAP server": "JMAP-Server",
+    "Reads, sends, searches and files mail over JMAP — one HTTPS connection, no separate SMTP server. Live monitoring uses the server's own push, and out-of-office replies are sent by the server. The server address is enough; Hmelj finds the rest at /.well-known/jmap.": "Liest, sendet, durchsucht und ordnet Mail über JMAP — eine HTTPS-Verbindung, kein separater SMTP-Server. Die Live-Überwachung nutzt den Push des Servers, und Abwesenheitsnotizen verschickt der Server selbst. Die Serveradresse genügt; den Rest findet Hmelj unter /.well-known/jmap.",
+    "Switch back to IMAP + SMTP": "Zurück zu IMAP + SMTP wechseln",
+    "Keeps the account and its settings; fill in the IMAP and SMTP servers below. A blank password keeps the current one.": "Konto und Einstellungen bleiben erhalten; trag unten den IMAP- und SMTP-Server ein. Ein leeres Passwort behält das aktuelle.",
+    "Live keeps the server's JMAP push channel open and notifies you within about a second. Everything else checks on a timer — pick a longer one for mailboxes you do not need to hear about immediately.": "Live hält den JMAP-Push-Kanal des Servers offen und benachrichtigt dich in etwa einer Sekunde. Alles andere prüft nach Zeitplan — wähle ein längeres Intervall für Postfächer, die nicht sofort wichtig sind.",
+    "Check the JMAP server address, then press Test & save. The cached mail of this account will be downloaded again.": "Prüfe die JMAP-Serveradresse und klicke dann auf Testen und speichern. Die zwischengespeicherte Mail dieses Kontos wird neu heruntergeladen.",
+    "Fill in the IMAP and SMTP servers, then press Test & save. The cached mail of this account will be downloaded again.": "Trag den IMAP- und SMTP-Server ein und klicke dann auf Testen und speichern. Die zwischengespeicherte Mail dieses Kontos wird neu heruntergeladen.",
+    "E-mail, JMAP server URL and password are required": "E-Mail, JMAP-Server-URL und Passwort sind erforderlich",
+    "Saved on your mail server, which sends the replies itself — they keep going out even when Hmelj is not running, and the server's own web interface shows the same setting.": "Auf deinem Mailserver gespeichert, der die Antworten selbst verschickt — sie gehen auch dann hinaus, wenn Hmelj nicht läuft, und die Weboberfläche des Servers zeigt dieselbe Einstellung."
   },
   "prefixes": [
     [

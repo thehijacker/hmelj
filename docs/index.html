@@ -322,7 +322,7 @@ AGPL-3.0
 <h2 id="about-glance">At a Glance</h2>
 <ul>
 <li><strong>Multi-account and multi-user</strong> — every Hmelj user has their own mailboxes, settings, identities, contacts and filters, and an optional second factor on the login</li>
-<li><strong>Four backends</strong> — IMAP/SMTP, Gmail (app password or OAuth), Microsoft Graph, Exchange EWS — presented identically</li>
+<li><strong>Five backends</strong> — IMAP/SMTP, Gmail (app password or OAuth), Microsoft Graph, Exchange EWS, JMAP — presented identically</li>
 <li><strong>Unified inbox</strong> — merged Inbox and merged Sent across accounts, with per-account colours and unread counts</li>
 <li><strong>Local SQLite cache</strong> — a background poller keeps it warm, so lists are instant instead of a live fetch on every click</li>
 <li><strong>Real push notifications</strong> — Web Push (VAPID) for browsers and PWAs, Firebase for the Android app, with quiet hours and per-folder rules</li>
@@ -365,6 +365,7 @@ Stalwart — and then Hmelj can read it.
 <li><strong>Gmail</strong> — an app password, or "Sign in with Google" (OAuth2 / XOAUTH2)</li>
 <li><strong>Microsoft 365 &amp; Outlook.com</strong> — OAuth sign-in, then Microsoft Graph rather than IMAP</li>
 <li><strong>Exchange (EWS)</strong> — on-premises Exchange over NTLM</li>
+<li><strong>JMAP</strong> — Stalwart and other JMAP servers, with push and server-side out-of-office; an IMAP account can be switched to JMAP in place</li>
 <li><strong>Unified views</strong> — merged Inbox and Sent, coloured per-account chips</li>
 <li><strong>Per-account colour, name, sender name</strong> and its own special folders</li>
 <li><strong>Account presets</strong> — admin-editable, prefill server settings for common providers</li>
@@ -662,6 +663,13 @@ relying on the guess — it is the single most common cause of an OAuth sign-in 
 at the last step.
 </div>
 
+<div class="callout">
+<strong>Set <code>TRUST_PROXY</code> behind a proxy.</strong>
+Hmelj trusts no <code>X-Forwarded-For</code> header unless told to, because a client can write
+one itself. Behind one reverse proxy set <code>TRUST_PROXY=1</code> (or the proxy's address), so
+the login lockout and the logs see each visitor's own address rather than the proxy's.
+</div>
+
 <h2 id="install-systemd">systemd (without Docker)</h2>
 
 <div class="code-block"><button class="copy-btn">Copy</button><pre>[Unit]
@@ -887,6 +895,12 @@ ALLOW_SIGNUP=false</pre></div>
 <td>Username, password, NTLM domain</td>
 <td>Exchange 2013 and later, on your own network</td>
 </tr>
+<tr>
+<td><strong>JMAP</strong></td>
+<td>A JMAP server over HTTPS (<code>/.well-known/jmap</code>) — reading, sending, push and the vacation responder in one connection</td>
+<td>Username, password (or app password)</td>
+<td>Stalwart and other JMAP servers</td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -917,6 +931,18 @@ ALLOW_SIGNUP=false</pre></div>
 URL, the NTLM domain if your server requires one, username, password, and an
 <em>Allow self-signed certificate</em> option.</p>
 
+<p><strong>JMAP only:</strong> the server's address (<code>https://mail.example.com</code> —
+Hmelj finds the API through <code>/.well-known/jmap</code>), username, password, and
+<em>Allow self-signed certificate</em>. Mail is sent through the server's own JMAP
+submission, so there are no SMTP fields.</p>
+
+<p><strong>Switching an IMAP account to JMAP.</strong> If your IMAP server also speaks JMAP
+(Stalwart does), edit the account and choose <em>Switch this account to JMAP</em>. The
+account keeps its identities, signatures, filters, colour and folder settings; only its
+cached mail is downloaded again, because JMAP numbers messages differently. Leave the
+password empty to keep the one already saved. <em>Switch back to IMAP + SMTP</em> on a JMAP
+account goes the other way.</p>
+
 <p><strong>The two sign-in types</strong> have no server, port or password fields at all —
 signing in <em>is</em> the configuration. You pick a provider and press
 <strong>Sign in</strong>; the provider's own page opens in a separate window (or your
@@ -933,7 +959,8 @@ the app registration</a>.
 
 <p>Finish with <strong>Test &amp; save</strong>. Hmelj connects, verifies the credentials,
 and auto-detects the Sent, Drafts, Trash, Junk and Archive folders from the server's own
-IMAP SPECIAL-USE flags — including Gmail's <code>[Gmail]/…</code> names. Only then is
+IMAP SPECIAL-USE flags — including Gmail's <code>[Gmail]/…</code> names — or, on a JMAP
+account, from its mailbox roles. Only then is
 anything saved.</p>
 
 <h2 id="acc-monitor">Checking for new mail</h2>
@@ -950,6 +977,7 @@ anything saved.</p>
 <tr><td><strong>Live</strong> (IMAP)</td><td>Holds one extra connection open using IMAP IDLE. New mail shows up in about a second, at the cost of that connection.</td></tr>
 <tr><td><strong>Live</strong> (Exchange)</td><td>A pull subscription polled every ~15 seconds. Exchange reports exactly what changed since the last watermark, which a plain timer cannot — a timer re-reads a fixed newest-50 window and a busy mailbox can outrun it. True EWS streaming is not possible over this project's NTLM transport.</td></tr>
 <tr><td><strong>Live</strong> (Microsoft Graph)</td><td>Asks Microsoft for the Inbox counts every ~30 seconds — one small request per check. Graph's real push would require this Hmelj to be reachable from the public internet, so it is not used.</td></tr>
+<tr><td><strong>Live</strong> (JMAP)</td><td>Holds the server's JMAP event stream open. The server says the moment the mailbox changes, so new mail shows up in about a second.</td></tr>
 <tr><td><strong>Every 30 s … 15 min</strong></td><td>A fixed timer. Pick a long one for mailboxes you do not need to hear about immediately.</td></tr>
 </tbody>
 </table>
@@ -2357,7 +2385,8 @@ one timestamp risks the message coming back subtly different from the one you ap
   <strong>Settings → Accounts → Out of office</strong>, per account: switch it on, give it a
   start and an end (or leave either empty), and write the reply. On an <strong>Exchange</strong>
   account the setting is saved on Exchange, which then answers by itself — also while Hmelj
-  is not running, and Outlook shows the same setting. On <strong>Gmail, IMAP and Microsoft
+  is not running, and Outlook shows the same setting. A <strong>JMAP</strong> account works
+  the same way: the reply is the server's own vacation responder. On <strong>Gmail, IMAP and Microsoft
   365</strong> accounts Hmelj sends the replies as new mail arrives, so they go out only while
   it is running.
 </p>
@@ -3861,6 +3890,7 @@ and its <strong>Search inside messages</strong> switch with its live index size.
 <tr><td><code>ALLOWED_MAIL_HOSTS</code></td><td>any (or the login server)</td><td>Comma-separated hosts users may add accounts on; <code>*.example.com</code> allowed, <code>*</code> means any. Defaults to the <code>IMAP_LOGIN_*</code> servers when that is set. Only adding or changing an account is checked.</td></tr>
 <tr><td><code>LOG</code></td><td><code>info</code></td><td><code>error</code> · <code>warn</code> · <code>info</code> · <code>debug</code>. <code>debug</code> logs every IMAP round trip and HTTP request — useful while diagnosing, very noisy otherwise.</td></tr>
 <tr><td><code>HMELJ_PUBLIC_URL</code></td><td>derived per request</td><td>Public base URL, no trailing slash. Only OAuth needs it. Set it if a reverse proxy rewrites the host.</td></tr>
+<tr><td><code>TRUST_PROXY</code></td><td>unset (trust no one)</td><td>Behind a reverse proxy: <code>1</code> for one hop, or the proxy's address/subnet. Decides the client address the login lockout and the logs use. Never <code>true</code>.</td></tr>
 </tbody>
 </table>
 </div>

@@ -89,12 +89,21 @@ export function accountInputFor(email, password) {
   };
 }
 
-/** The user's account on the configured server, if they still have it. */
+/** The host a JMAP account's server address names, lowercased. */
+function jmapHostOf(url) {
+  const raw = String(url || '').trim();
+  try { return new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`).hostname.toLowerCase(); } catch { return ''; }
+}
+
+/** The user's account on the configured server, if they still have it — over
+ *  IMAP, or switched to JMAP on the same host (Settings › Accounts), which is
+ *  still the same mailbox and must not get a second account next to it. */
 function ownAccountOnServer(email) {
   const c = config.imapLogin;
-  return accounts.listOwnedAccounts().find((a) => a.type === 'imap' && !a.oauth
-    && String(a.imap?.host || '').toLowerCase() === c.host.toLowerCase()
-    && normEmail(a.email) === email);
+  const host = c.host.toLowerCase();
+  return accounts.listOwnedAccounts().find((a) => normEmail(a.email) === email && (
+    (a.type === 'imap' && !a.oauth && String(a.imap?.host || '').toLowerCase() === host)
+    || (a.type === 'jmap' && jmapHostOf(a.jmap?.url) === host)));
 }
 
 /** Make the account (discovering its special folders the way the wizard does),
@@ -103,6 +112,14 @@ async function ensureAccount(email, password) {
   const existing = ownAccountOnServer(email);
   if (existing) {
     const full = accounts.getAccount(existing.id);
+    if (existing.type === 'jmap') {
+      // Same login, other protocol: only the password is brought up to date —
+      // re-saving the IMAP input here would switch the account back to IMAP.
+      if (full?.jmap?.pass === password) return;
+      accounts.saveAccount({ type: 'jmap', email: existing.email, label: existing.label, jmap: { ...existing.jmap, pass: password } }, existing.id);
+      ilog.info(`${email}: stored mailbox password updated`);
+      return;
+    }
     if (full?.imap?.pass === password) return;
     accounts.saveAccount({ ...accountInputFor(email, password), label: existing.label }, existing.id);
     ilog.info(`${email}: stored mailbox password updated`);

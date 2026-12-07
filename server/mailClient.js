@@ -11,10 +11,11 @@ import { currentAccount } from './accounts.js';
 import * as imapClient from './imapClient.js';
 import * as ewsClient from './ewsClient.js';
 import * as graphClient from './graphClient.js';
+import * as jmapClient from './jmapClient.js';
 
 // Anything that isn't a known protocol is an IMAP account — every account
 // stored before EWS existed has no `type` field at all.
-const CLIENTS = { ews: ewsClient, graph: graphClient };
+const CLIENTS = { ews: ewsClient, graph: graphClient, jmap: jmapClient };
 
 function client() {
   return CLIENTS[currentAccount().type] || imapClient;

@@ -1597,7 +1597,19 @@
     "The envelopes the message list is drawn from. Small, and what makes the list instant.": "Glave sporočil, iz katerih je sestavljen seznam. Majhne, a zaradi njih je seznam takojšen.",
     "For searching inside messages, on the accounts where it is switched on.": "Za iskanje po vsebini sporočil, v računih, kjer je vklopljeno.",
     "Events from every calendar you show.": "Dogodki iz vseh koledarjev, ki jih prikazujete.",
-    "Filter bookkeeping and the error log.": "Evidenca filtrov in dnevnik napak."
+    "Filter bookkeeping and the error log.": "Evidenca filtrov in dnevnik napak.",
+    "JMAP (Stalwart and other JMAP servers)": "JMAP (Stalwart in drugi strežniki JMAP)",
+    "Switch this account to JMAP": "Preklopi ta račun na JMAP",
+    "For a server that also speaks JMAP, such as Stalwart. The account keeps its identities, signatures, filters and folder settings; only its cached mail is downloaded again.": "Za strežnik, ki podpira tudi JMAP, na primer Stalwart. Račun obdrži svoje identitete, podpise, filtre in nastavitve map; le predpomnjena pošta se prenese znova.",
+    "JMAP server": "Strežnik JMAP",
+    "Reads, sends, searches and files mail over JMAP — one HTTPS connection, no separate SMTP server. Live monitoring uses the server's own push, and out-of-office replies are sent by the server. The server address is enough; Hmelj finds the rest at /.well-known/jmap.": "Bere, pošilja, išče in razvršča pošto prek JMAP — ena povezava HTTPS, brez ločenega strežnika SMTP. Sprotno spremljanje uporablja strežnikova lastna potisna obvestila, odsotnostne odgovore pa pošilja strežnik. Dovolj je naslov strežnika; ostalo Hmelj najde na /.well-known/jmap.",
+    "Switch back to IMAP + SMTP": "Preklopi nazaj na IMAP + SMTP",
+    "Keeps the account and its settings; fill in the IMAP and SMTP servers below. A blank password keeps the current one.": "Račun in njegove nastavitve ostanejo; spodaj vpišite strežnika IMAP in SMTP. Prazno geslo ohrani trenutno.",
+    "Live keeps the server's JMAP push channel open and notifies you within about a second. Everything else checks on a timer — pick a longer one for mailboxes you do not need to hear about immediately.": "Sprotno ima odprt strežnikov potisni kanal JMAP in vas obvesti v približno sekundi. Vse ostalo preverja po časovniku — za nabiralnike, za katere vam ni treba izvedeti takoj, izberite daljšega.",
+    "Check the JMAP server address, then press Test & save. The cached mail of this account will be downloaded again.": "Preverite naslov strežnika JMAP in pritisnite Preizkusi in shrani. Predpomnjena pošta tega računa se bo prenesla znova.",
+    "Fill in the IMAP and SMTP servers, then press Test & save. The cached mail of this account will be downloaded again.": "Vpišite strežnika IMAP in SMTP in pritisnite Preizkusi in shrani. Predpomnjena pošta tega računa se bo prenesla znova.",
+    "E-mail, JMAP server URL and password are required": "E-pošta, naslov strežnika JMAP in geslo so obvezni",
+    "Saved on your mail server, which sends the replies itself — they keep going out even when Hmelj is not running, and the server's own web interface shows the same setting.": "Shranjeno na vašem poštnem strežniku, ki odgovore pošilja sam — odhajajo tudi, ko Hmelj ne teče, isto nastavitev pa kaže tudi spletni vmesnik strežnika."
   },
   "prefixes": [
     [

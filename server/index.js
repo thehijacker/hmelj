@@ -61,6 +61,7 @@ import * as idle from './idle.js';
 // account type themselves instead.
 import * as ewsClient from './ewsClient.js';
 import * as graphClient from './graphClient.js';
+import * as jmapClient from './jmapClient.js';
 // Direct (not via mailClient's type dispatch) — dropping pooled connections is
 // IMAP-specific plumbing, not one of the protocol-agnostic mail operations.
 import * as imapClient from './imapClient.js';
@@ -96,7 +97,22 @@ const currentUserAccountId = () => currentUser().accountId || '';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
-app.set('trust proxy', true); // req.secure behind a reverse proxy
+// Who may tell us the client's address — see config.trustProxy. Not `true`:
+// that trusts a header any client can write.
+app.set('trust proxy', config.trustProxy);
+if (config.trustProxy === true) {
+  log.warn('TRUST_PROXY=true trusts X-Forwarded-For from anyone, so a client can choose its own address and get around the login lockout. Use TRUST_PROXY=1 (one reverse proxy) or the proxy\'s address instead.');
+}
+// Behind a proxy with TRUST_PROXY unset, every visitor shares the proxy's
+// address: one lockout for everybody, and the logs name the proxy. Say so once.
+let proxyHintShown = false;
+app.use((req, res, next) => {
+  if (!proxyHintShown && !config.trustProxy && req.headers['x-forwarded-for']) {
+    proxyHintShown = true;
+    log.warn(`Requests arrive with X-Forwarded-For but TRUST_PROXY is not set, so client addresses are taken from the connection (${req.socket?.remoteAddress || 'unknown'}). If Hmelj is behind a reverse proxy, set TRUST_PROXY=1 (or the proxy's address) so the login lockout and the logs see each visitor separately.`);
+  }
+  next();
+});
 app.use(express.json({ limit: '50mb' })); // attachments come base64 in JSON
 /**
  * Serves the three HTML entry points with a version stamp on every local
@@ -896,7 +912,24 @@ app.get('/api/accounts/allowed-hosts', (req, res) => res.json({ hosts: allowedMa
 // timer/IDLE-watcher set is re-planned right away instead of waiting for the
 // supervisor's next pass (see sync.js#reschedule).
 app.post('/api/accounts', wrap(async (req, res) => { const a = accounts.saveAccount(req.body); sync.reschedule(); res.json(a); }));
-app.put('/api/accounts/:id', requireOwnAccount, wrap(async (req, res) => { const a = accounts.saveAccount(req.body, req.params.id); sync.reschedule(); res.json(a); }));
+app.put('/api/accounts/:id', requireOwnAccount, wrap(async (req, res) => {
+  const id = req.params.id;
+  const uKey = currentUser().userKey;
+  const before = accounts.getAccount(id)?.type || 'imap';
+  const a = accounts.saveAccount(req.body, id);
+  // A JMAP session is cached per account and holds the credential it was
+  // opened with, so any edit (a new password, a new server address) drops it.
+  // A switch between IMAP and JMAP also leaves a pooled IMAP connection and a
+  // live watcher of the OLD kind behind — both are dropped, and the
+  // reschedule below starts a watcher of the right kind.
+  jmapClient.forgetAccount(uKey, id);
+  if ((a?.type || 'imap') !== before) {
+    imapClient.dropAccountConnections(uKey, id);
+    idle.stopWatching(id);
+  }
+  sync.reschedule();
+  res.json(a);
+}));
 app.delete('/api/accounts/:id', requireOwnAccount, (req, res) => { accounts.deleteAccount(req.params.id); sync.reschedule(); res.json({ ok: true }); });
 // Owner writes go straight to the account record, same as always. A
 // non-owner who's actually been granted access instead writes to their own
@@ -3177,10 +3210,13 @@ app.get('/api/out-of-office', wrap(async (req, res) => {
   const acc = accounts.currentAccount();
   const uKey = currentUser().userKey;
   const saved = outOfOffice.load(uKey, acc.id);
-  const live = acc.ews ? await ewsClient.getOof().catch(() => null) : null;
-  const rec = live ? { ...saved, ...live, subject: saved.subject } : saved;
+  // A JMAP server (Stalwart) answers from its own vacation response, subject
+  // included; Exchange keeps no subject, so the saved one stands in for it.
+  const live = acc.ews ? await ewsClient.getOof().catch(() => null)
+    : acc.jmap ? await jmapClient.getOof().catch(() => null) : null;
+  const rec = live ? { ...saved, ...live, subject: acc.jmap ? live.subject : saved.subject } : saved;
   res.json({ ...rec, repliedTo: undefined, replied: (saved.repliedTo || []).length,
-    via: acc.ews ? 'exchange' : 'hmelj', active: outOfOffice.isActive(rec),
+    via: oooVia(acc), active: outOfOffice.isActive(rec),
     canEdit: currentUser().viewerKey === uKey });
 }));
 app.put('/api/out-of-office', wrap(async (req, res) => {
@@ -3189,9 +3225,14 @@ app.put('/api/out-of-office', wrap(async (req, res) => {
   if (currentUser().viewerKey !== uKey) return res.status(403).json({ error: 'Only the owner of this mailbox can change its out-of-office reply' });
   const rec = outOfOffice.clean(req.body);
   if (acc.ews) await ewsClient.setOof(rec);
+  if (acc.jmap) await jmapClient.setOof(rec);
   const saved = outOfOffice.save(uKey, acc.id, rec);
-  res.json({ ...saved, repliedTo: undefined, via: acc.ews ? 'exchange' : 'hmelj', active: outOfOffice.isActive(saved) });
+  res.json({ ...saved, repliedTo: undefined, via: oooVia(acc), active: outOfOffice.isActive(saved) });
 }));
+/** Who sends this account's replies: Exchange, the JMAP mail server, or Hmelj. */
+function oooVia(acc) {
+  return acc.ews ? 'exchange' : acc.jmap ? 'server' : 'hmelj';
+}
 
 app.get('/api/follow-ups', (req, res) => res.json(followUps.listFor(currentUser().viewerKey)));
 app.post('/api/follow-ups/:id/snooze', (req, res) => {

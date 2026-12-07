@@ -5,6 +5,7 @@ import { store } from './store.js';
 import { appendMessage } from './mailClient.js';
 import { sendRaw as ewsSendRaw } from './ewsClient.js';
 import { sendRaw as graphSendRaw } from './graphClient.js';
+import { sendRaw as jmapSendRaw } from './jmapClient.js';
 import { runAsAccount, userKey } from './session.js';
 import { resolveAccountForSending, listAccounts } from './accounts.js';
 import * as sync from './sync.js';
@@ -227,6 +228,7 @@ export async function sendMail(payload) {
   const tag = (r) => ({ ...r, ownerKey: userKey(ownerUser.username) });
   if (acc.type === 'ews') return tag(await sendMailEws(acc, mail, payload, ownerUser));
   if (acc.type === 'graph') return tag(await sendMailGraph(acc, mail, payload, ownerUser));
+  if (acc.type === 'jmap') return tag(await sendMailJmap(acc, mail, payload, ownerUser));
 
   const t = await transporter(acc, ownerUser);
   const info = await t.sendMail(mail);
@@ -308,6 +310,22 @@ async function sendMailGraph(acc, mail, payload, ownerUser) {
 }
 
 /**
+ * JMAP path (Stalwart and friends): the same MIME goes up as a blob and one
+ * request imports it, submits it and files it in Sent — see
+ * jmapClient.js#sendRaw. Bcc travels in the submission envelope, never as a
+ * header. The Sent copy is filed by the server in that same request, so the
+ * refresh below normally finds it on its first try.
+ */
+async function sendMailJmap(acc, mail, payload, ownerUser) {
+  const raw = await buildRaw(mail);
+  const parseAddrs = (str) => (str ? addressparser(str, { flatten: true }).filter((a) => a.address) : []);
+  const recipients = { to: parseAddrs(payload.to), cc: parseAddrs(payload.cc), bcc: parseAddrs(payload.bcc) };
+  const result = await runAsAccount(ownerUser, acc.id, () => jmapSendRaw(raw, recipients));
+  await refreshSentFolder(ownerUser, acc);
+  return { messageId: result.uid, accepted: result.accepted, rejected: [], accountId: acc.id };
+}
+
+/**
  * Sends an already-composed raw MIME message from one specific account.
  *
  * sendMail() above builds its MIME from a friendly payload; a read receipt is
@@ -323,6 +341,7 @@ export async function sendRawMessage({ accountId, ownerUser, raw, to }) {
   const recipients = { to: [{ address: to }], cc: [], bcc: [] };
   if (acc.type === 'ews') return runAsAccount(owner, acc.id, () => ewsSendRaw(Buffer.from(raw), recipients));
   if (acc.type === 'graph') return runAsAccount(owner, acc.id, () => graphSendRaw(Buffer.from(raw), recipients));
+  if (acc.type === 'jmap') return runAsAccount(owner, acc.id, () => jmapSendRaw(Buffer.from(raw), recipients, { saveCopy: false }));
   const t = await transporter(acc, owner);
   return t.sendMail({ envelope: { from: acc.email, to: [to] }, raw });
 }
