@@ -363,9 +363,11 @@ const WORD_RE = /[\p{L}\p{N}]+/gu;
 /** Plain words from free text — lowercased, 2-40 chars, not purely numeric
  * (order numbers/tracking ids aren't useful completions). */
 function tokenizeWords(text) {
-  if (!text) return [];
+  if (text == null || text === '') return [];
   const out = [];
-  for (const m of text.toLowerCase().matchAll(WORD_RE)) {
+  // String(): a backend handing over a non-string subject/name (EWS used
+  // to, for numeric subjects) must not take the whole upsert down with it.
+  for (const m of String(text).toLowerCase().matchAll(WORD_RE)) {
     const w = m[0];
     if (w.length >= 2 && w.length <= 40 && !/^\d+$/.test(w)) out.push(w);
   }

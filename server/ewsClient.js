@@ -151,6 +151,16 @@ const xmlParser = new XMLParser({
   ignoreAttributes: false,
   attributeNamePrefix: '@_',
   removeNSPrefix: true,
+  // Keep every element's text a string. By default fast-xml-parser turns
+  // numeric-looking text into numbers and "true"/"false" into booleans, so
+  // a message whose Subject (or sender Name) was e.g. "2026" or "12345"
+  // came out as a Number: the search-word indexer then threw
+  // "text.toLowerCase is not a function" and the whole folder's sync failed
+  // with it. Subjects like "007" or long ticket numbers also lost leading
+  // zeros / precision. Nothing here needs the parser's typing: numeric
+  // fields go through numOr() and booleans through boolOf(), and both
+  // accept strings.
+  parseTagValue: false,
   isArray: (name) => [
     'Folder', 'Message', 'Mailbox', 'ExtendedProperty',
     'FindFolderResponseMessage', 'GetFolderResponseMessage',
