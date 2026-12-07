@@ -232,6 +232,13 @@ body {
 ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
 button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
 input, select, textarea { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; }
+/* Native dropdown lists are drawn by the browser, not by our rules above. A
+   <select> with a transparent background (e.g. Compose's From field) leaves its
+   options on the UA's light default while they inherit our light --text, so
+   they become unreadable in dark themes. Give options explicit theme colours,
+   and tell the browser which scheme its own controls should use. */
+option, optgroup { background-color: var(--surface); color: var(--text); }
+[data-theme="dark"], [data-theme="midnight"] { color-scheme: dark; }
 input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .spacer { flex: 1; }
 [hidden] { display: none !important; }
