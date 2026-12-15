@@ -7,6 +7,12 @@ manual work, the minor when features are added, the patch for fixes.
 Work that has not been released yet collects under **Unreleased**. The version number is
 set when the release is tagged — entries are never given one in advance.
 
+## Unreleased
+
+### Fixed: the Junk folder's unread count stayed the same after "Not spam" or a delete until the next refresh
+
+### Fixed: a message deleted during a sync reappeared in the list and could notify again (#16)
+
 ## 1.2.0 — 2026-12-07
 
 ### JMAP accounts (Stalwart): reading, sending, push and out-of-office over JMAP; an IMAP account can be switched to JMAP in place

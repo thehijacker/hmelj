@@ -4358,13 +4358,37 @@ app.post('/api/messages/:folder/flags', wrap(async (req, res) => {
  * the Junk/Archive filing below, which is several moves in a row and must not
  * re-implement any of this.
  */
+/**
+ * Brings a folder's cached counts up to date after messages LEFT it.
+ *
+ * `removed` is removeMessages' answer, which is measured from the rows the
+ * cache holds — and for a folder that is never synced (Junk, Trash, Drafts:
+ * scope.js#EXCLUDED_SPECIAL_USE) it holds none, so the delta comes back 0 and
+ * the badge stays where it was. "Not spam" in Junk left Junk's unread count
+ * standing until the next background STATUS, and every reconcile in between
+ * painted the stale number back over the client's own optimistic -1.
+ *
+ * When the cache accounted for every message, its delta is exact and free.
+ * When it didn't, the server is asked (one STATUS); only if that fails is the
+ * partial delta used, as the best number available.
+ */
+async function settleSourceCounts(uKey, acctId, folder, uids, removed) {
+  if (Math.abs(removed.totalDelta || 0) >= (uids?.length || 0)) {
+    cache.adjustFolderCounts(uKey, acctId, folder, removed);
+    return;
+  }
+  const status = await imap.folderStatus(folder).catch(() => null);
+  if (status) cache.setFolderCounts(uKey, acctId, folder, status);
+  else cache.adjustFolderCounts(uKey, acctId, folder, removed);
+}
+
 async function moveAndMirror(folder, uids, target) {
   const result = await imap.moveMessages(folder, uids, target);
   if (config.cacheEnabled) {
     const uKey = currentUser().userKey, acctId = currentUser().accountId;
     sync.noteLocalWrite(uKey, acctId, folder);
     sync.noteLocalWrite(uKey, acctId, target);
-    cache.adjustFolderCounts(uKey, acctId, folder, cache.removeMessages(uKey, acctId, folder, uids));
+    await settleSourceCounts(uKey, acctId, folder, uids, cache.removeMessages(uKey, acctId, folder, uids));
     // The destination doesn't self-heal until the next background sync tick
     // otherwise — a moved message gets a new UID there, which the poller's
     // incremental "anything newer?" pass would eventually pick up, but
@@ -4801,7 +4825,7 @@ app.post('/api/messages/:folder/delete', wrap(async (req, res) => {
       // empty folder.
       const acc = accounts.getAccount(acctId);
       if (!removed.totalDelta && folder === acc?.draftsFolder) removed.totalDelta = -(req.body.uids?.length || 0);
-      cache.adjustFolderCounts(uKey, acctId, folder, removed);
+      await settleSourceCounts(uKey, acctId, folder, req.body.uids, removed);
     }
   }
   events.broadcastForAccount(currentUser().userKey, currentUserAccountId());
