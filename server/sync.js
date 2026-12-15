@@ -413,7 +413,7 @@ export async function pollFolder(uKey, account, folder, { force = false, limit =
   // dropped: it's also how new messages arrive.)
   const preserveFlags = localWriteSince(uKey, account.id, path, fetchedAt);
   if (preserveFlags) slog.debug(`${account.label}/${path}: fetch predates our own write — keeping cached flags`);
-  const newUids = cache.upsertMessages(uKey, account.id, path, folder.specialUse, messages, { preserveFlags });
+  const newUids = cache.upsertMessages(uKey, account.id, path, folder.specialUse, messages, { preserveFlags, fetchedAt });
   // Only safe when this fetch actually covers the user's full configured
   // backfill depth — pruneMissing deletes anything cached at or above the
   // *lowest* UID in `messages`, on the assumption that set is the complete

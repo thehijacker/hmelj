@@ -402,9 +402,49 @@ const wordUpsertStmt = db.prepare(`
     last_seen = MAX(IFNULL(last_seen, 0), excluded.last_seen)
 `);
 
+/* ---------- rows removed while a fetch was in flight ----------
+ *
+ * A sync reads a folder's listing from the server at some instant T and
+ * upserts it afterwards. If the user deleted (or moved, archived, …) a message
+ * in between, the delete route already removed its row, and the upsert then
+ * put it straight back from the older listing: the message reappeared in the
+ * list, was counted as new mail (a second notification), and stayed until the
+ * next full scan pruned it again. preserveFlags in sync.js only covers rows
+ * that still exist; a removed row has nothing left to preserve.
+ *
+ * So every removal leaves a short-lived tombstone, and an upsert whose fetch
+ * started before that removal skips the message. UIDs are never reused within
+ * a folder (UIDVALIDITY), so a message that legitimately returns (undo delete,
+ * moved back) arrives under a new uid and is not affected. A fetch that starts
+ * after the removal ignores the tombstone, so a wrong skip can at worst last
+ * one sync cycle. In memory only: a restart forgets tombstones, but also has no
+ * fetch in flight that could predate them. */
+const removedRows = new Map(); // `${userKey}\0${accountId}\0${folder}\0${uidKey}` -> ms of removal
+const REMOVED_TTL_MS = 10 * 60e3;
+const removedKey = (userKey, accountId, folder, key) => `${userKey}\0${accountId}\0${folder}\0${key}`;
+
+function noteRemoved(userKey, accountId, folder, keys) {
+  const now = Date.now();
+  if (removedRows.size > 1000) {
+    for (const [k, t] of removedRows) if (now - t > REMOVED_TTL_MS) removedRows.delete(k);
+  }
+  for (const key of keys) removedRows.set(removedKey(userKey, accountId, folder, key), now);
+}
+
+/** Was this row removed at or after `since` (ms)? */
+function removedSince(userKey, accountId, folder, key, since) {
+  const t = removedRows.get(removedKey(userKey, accountId, folder, key));
+  return t != null && t >= since && Date.now() - t <= REMOVED_TTL_MS;
+}
+
 /** Upsert a folder's freshly-fetched envelope list; returns the UIDs that weren't cached before (i.e. genuinely new mail).
- *  `preserveFlags` keeps existing rows' flag columns — see upsertKeepFlagsStmt. */
-export function upsertMessages(userKey, accountId, folder, specialUse, messages, { preserveFlags = false } = {}) {
+ *  `preserveFlags` keeps existing rows' flag columns — see upsertKeepFlagsStmt.
+ *  `fetchedAt` (ms, when the listing was requested from the server) drops
+ *  messages removed from this folder after that moment — see removedRows. */
+export function upsertMessages(userKey, accountId, folder, specialUse, messages, { preserveFlags = false, fetchedAt = null } = {}) {
+  if (fetchedAt != null) {
+    messages = messages.filter((m) => !removedSince(userKey, accountId, folder, uidKey(m.uid), fetchedAt));
+  }
   const stmt = preserveFlags ? upsertKeepFlagsStmt : upsertStmt;
   const existing = new Set(
     db.prepare('SELECT uid FROM messages WHERE user_key=? AND account_id=? AND folder=?').all(userKey, accountId, folder).map((r) => uidKey(r.uid))
@@ -1675,6 +1715,7 @@ export function removeMessages(userKey, accountId, folder, uids) {
   db.prepare(
     `DELETE FROM messages WHERE user_key=? AND account_id=? AND folder=? AND uid IN (${placeholders})`
   ).run(userKey, accountId, folder, ...keys);
+  noteRemoved(userKey, accountId, folder, keys);
   return { unseenDelta: -(row?.unseen || 0), totalDelta: -(row?.total || 0) };
 }
 
