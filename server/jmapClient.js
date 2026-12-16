@@ -46,6 +46,7 @@ import { threadKeyFrom, normalizeId } from './threading.js';
 import { store } from './store.js';
 import { log } from './log.js';
 import { parseSearchQuery } from './searchQuery.js';
+import { isAllowedHost, allowedHosts } from './mailHosts.js';
 
 const jlog = log.scope('jmap');
 
@@ -95,7 +96,17 @@ function request(creds, method, url, { body = null, headers = {}, stream = false
       if (status >= 300 && status < 400 && res.headers.location) {
         res.resume();
         if (redirects >= MAX_REDIRECTS) { reject(new Error('Too many redirects from the JMAP server')); return; }
-        const next = new URL(res.headers.location, u).toString();
+        const nextUrl = new URL(res.headers.location, u);
+        const next = nextUrl.toString();
+        // The credential already stays on the first origin (above), but the
+        // connection itself must not leave ALLOWED_MAIL_HOSTS either: a
+        // redirect is the server choosing where Hmelj connects, and 307/308
+        // would carry the request body along (GHSA-rc78-49x7-r5jx).
+        const firstHost = new URL(firstOrigin).hostname;
+        if (nextUrl.hostname !== firstHost && !isAllowedHost(nextUrl.hostname)) {
+          reject(Object.assign(new Error(`The JMAP server redirects to a host this Hmelj does not allow (${nextUrl.hostname}). Allowed: ${allowedHosts().join(', ')}`), { status: 400 }));
+          return;
+        }
         // 301/302/303 turn a POST into a GET per the usual browser rules;
         // 307/308 keep the method and body.
         const keep = status === 307 || status === 308;
@@ -156,6 +167,36 @@ function sessionUrlFor(base) {
   return u.toString();
 }
 
+/** The host of a session URL, which is a TEMPLATE and so can't go through
+ *  new URL() whole (see fetchSession). Only the scheme://authority prefix is
+ *  parsed; '' when that prefix is not a plain URL — a placeholder in the host
+ *  part, say — and the caller refuses it. */
+function hostOfTemplate(t) {
+  const m = /^(https?:\/\/[^/?#]*)/i.exec(t);
+  if (!m || m[1].includes('{')) return '';
+  try { return new URL(m[1] + '/').hostname; } catch { return ''; }
+}
+
+/**
+ * ALLOWED_MAIL_HOSTS is checked for the address typed into the account form
+ * (accounts.js#checkMailHosts), but the session resource then names the URLs
+ * every later request goes to — with the mailbox password as Basic auth,
+ * because each is a fresh request() and its own "first origin". An absolute
+ * URL there may name any host, so each one must stay on the session's own
+ * host (checked, or grandfathered, when the account was saved) or on the
+ * list. Host only, like the list: port and path are not compared. With no
+ * list nothing is refused. GHSA-rc78-49x7-r5jx.
+ */
+function checkSessionHosts(urls, sessionHost) {
+  if (!allowedHosts()) return;
+  for (const [field, u] of Object.entries(urls)) {
+    if (!u) continue;
+    const host = hostOfTemplate(u);
+    if (host && (host === sessionHost || isAllowedHost(host))) continue;
+    throw Object.assign(new Error(`The JMAP server sends requests to a host this Hmelj does not allow (${field} → ${host || u}). Allowed: ${allowedHosts().join(', ')}`), { status: 400 });
+  }
+}
+
 async function fetchSession(creds) {
   const url = sessionUrlFor(creds.url);
   const r = await request(creds, 'GET', url);
@@ -177,12 +218,16 @@ async function fetchSession(creds) {
     if (/^https?:\/\//i.test(t)) return t;
     return t.startsWith('/') ? origin + t : new URL('.', url).toString() + t;
   };
-  const core = s.capabilities[CAP_CORE] || {};
-  return {
+  const urls = {
     apiUrl: abs(s.apiUrl),
     downloadUrl: abs(s.downloadUrl),
     uploadUrl: abs(s.uploadUrl),
     eventSourceUrl: abs(s.eventSourceUrl),
+  };
+  checkSessionHosts(urls, new URL(url).hostname);
+  const core = s.capabilities[CAP_CORE] || {};
+  return {
+    ...urls,
     accountId,
     capabilities: s.capabilities,
     accountCapabilities: s.accounts?.[accountId]?.accountCapabilities || {},
