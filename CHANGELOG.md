@@ -11,6 +11,8 @@ set when the release is tagged — entries are never given one in advance.
 
 ### Security: with ALLOWED_MAIL_HOSTS set, a JMAP server could send Hmelj (and the mailbox password) to a host not on the list (GHSA-rc78-49x7-r5jx)
 
+### Fixed: in dark themes, mail with hard-coded black text was still unreadable (the September fix never took effect)
+
 ### Fixed: the Junk folder's unread count stayed the same after "Not spam" or a delete until the next refresh
 
 ### Fixed: a message deleted during a sync reappeared in the list and could notify again (#16)

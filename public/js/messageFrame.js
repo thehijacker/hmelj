@@ -244,6 +244,43 @@ const MessageFrame = (() => {
     return doc.body.innerHTML;
   }
 
+  /* A theme colour as plain rgb()/rgba(). The callers pass whatever the CSS
+     variable holds, and for the Custom theme that is a color-mix() expression
+     (app.js#deriveCustomTheme). CSS inside the frame resolves it fine, so the
+     message background looked right, but the frame's script parses colours
+     itself to measure contrast. It could not read color-mix(), so both
+     recolour passes quietly did nothing: black text stayed black on the dark
+     custom background, and a light banner kept its light background.
+     Resolved here, in the parent page, where the browser can evaluate it: a
+     probe element gives the computed colour, and a 1×1 canvas turns that
+     (often color(srgb …) for a mix) into bytes. Anything it cannot resolve is
+     returned unchanged, which is no worse than before. */
+  let colorCtx = null;
+  function resolveColor(value) {
+    const v = String(value ?? '').trim();
+    if (!v || /^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i.test(v) || /^rgba?\(/i.test(v)) return v;
+    try {
+      const probe = document.createElement('span');
+      probe.style.color = v;
+      if (!probe.style.color) return v; // not a colour this browser accepts
+      document.documentElement.appendChild(probe);
+      const computed = getComputedStyle(probe).color;
+      probe.remove();
+      colorCtx = colorCtx || document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      // A sentinel, because an unparseable fillStyle is silently ignored and
+      // would otherwise paint the previous colour.
+      colorCtx.fillStyle = '#010203';
+      colorCtx.fillStyle = computed;
+      if (colorCtx.fillStyle === '#010203') return computed;
+      colorCtx.clearRect(0, 0, 1, 1);
+      colorCtx.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = colorCtx.getImageData(0, 0, 1, 1).data;
+      return a === 255 ? `rgb(${r}, ${g}, ${b})` : `rgba(${r}, ${g}, ${b}, ${(a / 255).toFixed(3)})`;
+    } catch {
+      return v;
+    }
+  }
+
   function buildDoc({ html, text, fontFamily, fontSize, dark, bg, fg, link, dim, fonts, fontOverride, expandQuote }) {
     let body;
     if (html) {
@@ -258,10 +295,10 @@ const MessageFrame = (() => {
         ? `<pre>${linkifyText(parts.above)}</pre>${quoteToggleHtml(`<pre>${linkifyText(parts.below)}</pre>`)}`
         : `<pre>${linkifyText(text)}</pre>`;
     }
-    fg = cssSafe(fg) || (dark ? '#e3e6ea' : '#1f1f1f');
-    bg = cssSafe(bg) || (dark ? '#1b1f24' : '#ffffff');
-    link = cssSafe(link) || (dark ? '#8ab4f8' : '#0b57d0');
-    dim = cssSafe(dim) || (dark ? '#9aa0a6' : '#888888');
+    fg = cssSafe(resolveColor(fg)) || (dark ? '#e3e6ea' : '#1f1f1f');
+    bg = cssSafe(resolveColor(bg)) || (dark ? '#1b1f24' : '#ffffff');
+    link = cssSafe(resolveColor(link)) || (dark ? '#8ab4f8' : '#0b57d0');
+    dim = cssSafe(resolveColor(dim)) || (dark ? '#9aa0a6' : '#888888');
     return `<!doctype html><html><head><meta charset="utf-8">
 <style>
 ${buildFontFaceCss(fonts)}
@@ -384,8 +421,17 @@ img.blocked-image{border:1px dashed ${dim};padding:8px;color:${dim};box-sizing:b
       if (hex.length === 3) hex = hex.replace(/(.)/g, '$1$1');
       return { r: parseInt(hex.slice(0, 2), 16), g: parseInt(hex.slice(2, 4), 16), b: parseInt(hex.slice(4, 6), 16), a: 1 };
     }
-    m = /rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+))?\)/.exec(str);
+    // Backslashes DOUBLED: this script is built inside a template literal in
+    // the parent, where a single \\s or \\( collapses to a bare s or (. Written
+    // single, this regex reached the frame as /rgba?(s*([d.]+)…/, matched no
+    // computed colour at all, and both recolour passes silently did nothing.
+    m = /rgba?\\(\\s*([\\d.]+)\\s*,\\s*([\\d.]+)\\s*,\\s*([\\d.]+)\\s*(?:,\\s*([\\d.]+))?\\)/.exec(str);
     if (m) return { r: +m[1], g: +m[2], b: +m[3], a: m[4] === undefined ? 1 : +m[4] };
+    // What getComputedStyle reports for a color-mix() — a message's own CSS
+    // can use one too, and the theme colours normally arrive as rgb() already
+    // (resolveColor in the parent), so this is the fallback for both.
+    m = /^color\\(srgb\\s+([\\d.]+)\\s+([\\d.]+)\\s+([\\d.]+)(?:\\s*\\/\\s*([\\d.]+)(%?))?\\)$/.exec(str);
+    if (m) return { r: m[1] * 255, g: m[2] * 255, b: m[3] * 255, a: m[4] === undefined ? 1 : (m[5] ? m[4] / 100 : +m[4]) };
     return null;
   }
   function relLuminance(c) {
