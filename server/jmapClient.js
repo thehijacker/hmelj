@@ -406,7 +406,19 @@ async function resolveFolderId(path) {
     await listFolders();
     entry = folderCache.get(acctKey(acc));
   }
-  const id = entry?.byPath.get(path);
+  let id = entry?.byPath.get(path);
+  // An IMAP account switched to JMAP in place keeps its filters and folder
+  // settings, and those still name folders the way the OLD server spelled
+  // them. Dovecot-style servers (Mailu) separate levels with a dot —
+  // "INBOX.Shop" — while JMAP paths here use a slash, "INBOX/Shop", so every
+  // filter move failed with "folder not found" after the switch. Only tried
+  // when the exact path is missing, so a real folder with a dot in its name
+  // still wins.
+  if (!id && path.includes('.')) {
+    const slashed = path.replaceAll('.', '/');
+    id = entry?.byPath.get(slashed);
+    if (id) jlog.warn(`folder "${path}" not found — using "${slashed}" (a path saved with the old server's "." separator)`);
+  }
   if (!id) throw Object.assign(new Error(`Mailbox folder not found: ${path}`), { status: 404 });
   return id;
 }

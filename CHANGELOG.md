@@ -13,6 +13,8 @@ set when the release is tagged — entries are never given one in advance.
 
 ### Fixed: a message deleted during a sync reappeared in the list and could notify again (#16)
 
+### Fixed: after switching an account to JMAP, filters moving to a folder saved as "INBOX.Name" failed with "folder not found"
+
 ## 1.2.0 — 2026-12-07
 
 ### JMAP accounts (Stalwart): reading, sending, push and out-of-office over JMAP; an IMAP account can be switched to JMAP in place
