@@ -41,7 +41,7 @@ function parseAddr(v) {
   return m ? { name: (m[1] || '').trim() || null, email: m[2] } : { name: null, email: v.trim() };
 }
 
-export function startMockJmap({ user = 'me@example.com', pass = 'secret' } = {}) {
+export function startMockJmap({ user = 'me@example.com', pass = 'secret', sessionOverride = {} } = {}) {
   const mailboxes = new Map([
     ['mb-inbox', { id: 'mb-inbox', name: 'Inbox', parentId: null, role: 'inbox', sortOrder: 1, isSubscribed: true }],
     ['mb-biblos', { id: 'mb-biblos', name: 'Biblos', parentId: 'mb-inbox', role: null, sortOrder: 2, isSubscribed: true }],
@@ -235,6 +235,8 @@ export function startMockJmap({ user = 'me@example.com', pass = 'secret' } = {})
           uploadUrl: '/jmap/upload/{accountId}/',
           eventSourceUrl: '/jmap/eventsource/?types={types}&closeafter={closeafter}&ping={ping}',
           state: 's0',
+          // a test can point the session's URLs elsewhere (jmap-session-hosts-test)
+          ...sessionOverride,
         });
         return;
       }
