@@ -3542,3 +3542,27 @@ body.no-accounts #folder-list li:not([data-path="__CALENDAR__"]) { display: none
   .att-search { width: auto; min-width: 0; font-size: 16px; }
   .att-sort { max-width: 45%; }
 }
+
+/* ---- Account colour in the list (settings.accountColorStyle) ----
+   --acct is set per row by app.js#buildRow; rows without an account (a
+   single-account list never lacks one) simply keep the default look.
+   bar / bartint take over the left stripe that otherwise marks unread mail,
+   so unread is then carried by the bold weight alone — which the stripe's
+   own comment above already allows for. */
+.msg-row .m-acct-label { display: none; }
+#msg-list-pane[data-acct-style="label"] .msg-row .m-acct-label {
+  display: inline-block; vertical-align: 1px; margin-right: 6px; padding: 0 7px;
+  border-radius: 6px; background: var(--acct, var(--accent)); color: #fff;
+  font-size: calc(11px * var(--ui-scale)); font-weight: 600; line-height: 1.6;
+  max-width: 12em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#msg-list-pane[data-acct-style="bar"] .msg-row,
+#msg-list-pane[data-acct-style="bartint"] .msg-row { border-left-color: var(--acct, transparent); }
+#msg-list-pane[data-acct-style="tint"] .msg-row { --acct-mix: 16%; }
+#msg-list-pane[data-acct-style="bartint"] .msg-row { --acct-mix: 9%; }
+#msg-list-pane:is([data-acct-style="tint"], [data-acct-style="bartint"]) .msg-row:not(.selected):not(.picked) {
+  background: color-mix(in srgb, var(--acct, transparent) var(--acct-mix), var(--read-bg));
+}
+#msg-list-pane:is([data-acct-style="tint"], [data-acct-style="bartint"]) .msg-row.unread:not(.selected):not(.picked) {
+  background: color-mix(in srgb, var(--acct, transparent) var(--acct-mix), var(--unread-bg));
+}

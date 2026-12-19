@@ -165,6 +165,11 @@ export const DEFAULT_SETTINGS = {
   listColWidth: 420,     // px, user-resizable (right reading pane mode)
   sortBy: 'date',        // date | sender | subject
   sortDir: 'desc',       // asc | desc
+  // How strongly a row shows which account it belongs to, in the list:
+  // chip (the initials badge only) | bar (thick left edge in the account's
+  // colour) | tint (whole row tinted) | bartint (both) | label (the account's
+  // name as a coloured tag beside the sender).
+  accountColorStyle: 'chip',
   listColFrom: 170,      // px, in-row "sender" column width, user-resizable
   listColDate: 92,       // px, in-row "date" column width, user-resizable
   listLayout: 'table',   // table | small | compact | comfort | wide
