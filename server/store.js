@@ -170,6 +170,10 @@ export const DEFAULT_SETTINGS = {
   // colour) | tint (whole row tinted) | bartint (both) | label (the account's
   // name as a coloured tag beside the sender).
   accountColorStyle: 'chip',
+  // Unread first, then read — each group in the order chosen above (Gmail's
+  // "Unread first" inbox). Done in the cache query too, so it holds across
+  // pages, not only within the page on screen.
+  unreadFirst: false,
   listColFrom: 170,      // px, in-row "sender" column width, user-resizable
   listColDate: 92,       // px, in-row "date" column width, user-resizable
   listLayout: 'table',   // table | small | compact | comfort | wide

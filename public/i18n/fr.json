@@ -1610,7 +1610,18 @@
     "Check the JMAP server address, then press Test & save. The cached mail of this account will be downloaded again.": "Vérifiez l'adresse du serveur JMAP, puis appuyez sur Tester et enregistrer. Les messages en cache de ce compte seront téléchargés à nouveau.",
     "Fill in the IMAP and SMTP servers, then press Test & save. The cached mail of this account will be downloaded again.": "Renseignez les serveurs IMAP et SMTP, puis appuyez sur Tester et enregistrer. Les messages en cache de ce compte seront téléchargés à nouveau.",
     "E-mail, JMAP server URL and password are required": "L'e-mail, l'URL du serveur JMAP et le mot de passe sont obligatoires",
-    "Saved on your mail server, which sends the replies itself — they keep going out even when Hmelj is not running, and the server's own web interface shows the same setting.": "Enregistré sur votre serveur de messagerie, qui envoie lui-même les réponses — elles continuent de partir même quand Hmelj n'est pas en marche, et l'interface web du serveur affiche le même réglage."
+    "Saved on your mail server, which sends the replies itself — they keep going out even when Hmelj is not running, and the server's own web interface shows the same setting.": "Enregistré sur votre serveur de messagerie, qui envoie lui-même les réponses — elles continuent de partir même quand Hmelj n'est pas en marche, et l'interface web du serveur affiche le même réglage.",
+    "Account colour in the list": "Couleur du compte dans la liste",
+    "Badge only": "Pastille seule",
+    "Thick side bar": "Barre latérale épaisse",
+    "Whole row tinted": "Ligne entière teintée",
+    "Side bar and light tint": "Barre latérale et teinte légère",
+    "Account name as a tag": "Nom du compte en étiquette",
+    "How clearly each row shows which mail account it belongs to, in the account's own colour (Settings › Mail accounts). With a side bar, unread mail is shown by bold text alone.": "Rend plus visible le compte de messagerie de chaque ligne, dans la couleur du compte (Paramètres › Comptes de messagerie). Avec une barre latérale, les messages non lus sont signalés uniquement par le texte en gras.",
+    "Unread first": "Non lus en premier",
+    "Lists unread mail at the top, then everything already read, each in date order. A message you open stays where it is until the list is opened again. Not applied to search results. Also on the button above the message list.": "Affiche les messages non lus en haut, puis tous ceux déjà lus, chacun par ordre de date. Un message que vous ouvrez reste à sa place jusqu'à la prochaine ouverture de la liste. Ne s'applique pas aux résultats de recherche. Également accessible par le bouton au-dessus de la liste des messages.",
+    "Unread messages": "Non lus",
+    "Read messages": "Lus"
   },
   "prefixes": [
     [

@@ -1617,7 +1617,11 @@
     "Whole row tinted": "Whole row tinted",
     "Side bar and light tint": "Side bar and light tint",
     "Account name as a tag": "Account name as a tag",
-    "How clearly each row shows which mail account it belongs to, in the account's own colour (Settings › Mail accounts). With a side bar, unread mail is shown by bold text alone.": "How clearly each row shows which mail account it belongs to, in the account's own colour (Settings › Mail accounts). With a side bar, unread mail is shown by bold text alone."
+    "How clearly each row shows which mail account it belongs to, in the account's own colour (Settings › Mail accounts). With a side bar, unread mail is shown by bold text alone.": "How clearly each row shows which mail account it belongs to, in the account's own colour (Settings › Mail accounts). With a side bar, unread mail is shown by bold text alone.",
+    "Unread first": "Unread first",
+    "Lists unread mail at the top, then everything already read, each in date order. A message you open stays where it is until the list is opened again. Not applied to search results. Also on the button above the message list.": "Lists unread mail at the top, then everything already read, each in date order. A message you open stays where it is until the list is opened again. Not applied to search results. Also on the button above the message list.",
+    "Unread messages": "Unread messages",
+    "Read messages": "Read messages"
   },
   "prefixes": [
     [

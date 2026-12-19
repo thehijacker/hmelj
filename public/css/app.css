@@ -3566,3 +3566,10 @@ body.no-accounts #folder-list li:not([data-path="__CALENDAR__"]) { display: none
 #msg-list-pane:is([data-acct-style="tint"], [data-acct-style="bartint"]) .msg-row.unread:not(.selected):not(.picked) {
   background: color-mix(in srgb, var(--acct, transparent) var(--acct-mix), var(--unread-bg));
 }
+
+/* ---- Unread first (settings.unreadFirst): the heading over each half ---- */
+.msg-group-head {
+  list-style: none; padding: 10px 14px 4px; font-size: calc(11px * var(--ui-scale));
+  font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-dim);
+  border-bottom: 1px solid var(--border);
+}

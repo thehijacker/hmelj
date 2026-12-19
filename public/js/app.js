@@ -3843,6 +3843,7 @@ async function loadMessages() {
   // "No mail account selected" from the server. The empty state stays put.
   if (hasNoAccounts()) { renderNoAccountState(); return; }
   const seq = ++loadMessagesSeq;
+  const view = listView();
   const ul = $('#msg-list');
   // Don't clear+repaint "Loading…" immediately — instantly wiping the previous
   // folder's rows on every switch produced a jarring white blink even for
@@ -3900,7 +3901,8 @@ async function loadMessages() {
   }
   clearTimeout(loadingTimer);
   if (seq !== loadMessagesSeq) return; // superseded while this fetch was in flight — discard, don't paint stale data over newer
-  state.messages = data.messages;
+  state.messages = keepOpenRow(data.messages, view);
+  messagesView = view;
   state.total = data.total;
   state.listLocal = !!data._local;
   state.searchScopeUsed = data.scope || null;
@@ -4088,6 +4090,7 @@ async function reconcileMessages() {
   }
   if (seq !== reconcileMessagesSeq || load !== loadMessagesSeq) return; // superseded while in flight
   if (pendingMutations) { reconcileWants |= 1; return; } // a write started while we were fetching — this answer predates it
+  data.messages = keepOpenRow(data.messages, listView()); // the message being read must not vanish — see keepOpenRow
   if (data.total === state.total && messagesSignature(data.messages) === messagesSignature(state.messages)) return;
   state.messages = data.messages;
   state.total = data.total;
@@ -5138,6 +5141,52 @@ function rowStarred(m) {
 }
 
 /* ---------- list sorting ---------- */
+
+/**
+ * "Unread first" (the toolbar toggle, settings.unreadFirst): is it in force for
+ * the list on screen? Not for a search — the server keeps search results in
+ * date order (index.js#unreadFirstOn), and the list must agree with it.
+ */
+function unreadFirstActive() {
+  return !!state.settings?.unreadFirst && !state.query;
+}
+
+/**
+ * The view the list shows — what decides which rows belong in it. A row held
+ * in the unread half (UnreadFirst.isHeld) is held for this view only.
+ */
+function listView() {
+  return [state.currentAccount, state.currentFolder, state.page, state.query, state.unreadOnly, state.starredOnly].join('\u0000');
+}
+
+/**
+ * The unread message opened from an unread-first list: {key, view}, or null.
+ * Kept in the unread half while it stays open in that view, so marking it read
+ * does not move it — nor, with more than a page of unread mail, drop it onto a
+ * later page. Set by openMessage, cleared by a manual refresh; see
+ * public/js/unreadFirst.js for why it is this one row and no other.
+ */
+let stickyOpen = null;
+/** The view state.messages was loaded for. Not always listView(): right after
+ *  a switch, the previous view's rows stay on screen until the new ones come. */
+let messagesView = '';
+
+function unreadFirstCtx() {
+  return { isUnread: rowUnread, keyOf: rowKey, sticky: stickyOpen, view: listView(), openKey: state.openKey };
+}
+
+/** A fresh page for `view`, keeping the open message if the server moved it. */
+function keepOpenRow(fresh, view) {
+  if (!unreadFirstActive()) return fresh;
+  return UnreadFirst.keepOpenRow(fresh, state.messages, {
+    keyOf: rowKey, sticky: stickyOpen, view, currentView: messagesView, openKey: state.openKey,
+  });
+}
+
+function inUnreadGroup(m) {
+  return UnreadFirst.inUnreadHalf(m, unreadFirstCtx());
+}
+
 function sortMessages(list) {
   const by = state.settings.sortBy || 'date';
   const dir = state.settings.sortDir || 'desc';
@@ -5153,7 +5202,9 @@ function sortMessages(list) {
     return 0;
   });
   if (dir === 'desc') sorted.reverse();
-  return sorted;
+  if (!unreadFirstActive()) return sorted;
+  // Stable split: each half keeps the order chosen above.
+  return UnreadFirst.split(sorted, unreadFirstCtx());
 }
 
 function updateSortHeader() {
@@ -5669,6 +5720,7 @@ function renderList() {
   const ul = $('#msg-list');
   ul.innerHTML = '';
   applyAccountColorStyle();
+  syncUnreadFirstButton();
   $('#lh-chip').hidden = !state.messages.some((m) => rowAccount(m));
   updateSortHeader();
   // These rows were assembled on this device out of saved message headers, not
@@ -5693,7 +5745,12 @@ function renderList() {
     updateSelectToolbar();
     return;
   }
+  let group = null;
   for (const m of sortMessages(state.messages)) {
+    if (unreadFirstActive()) {
+      const g = inUnreadGroup(m) ? 'unread' : 'read';
+      if (g !== group) { ul.appendChild(groupHeadRow(g)); group = g; }
+    }
     ul.appendChild(buildRow(m));
   }
   const scopeRow = searchScopeRow();
@@ -5725,6 +5782,24 @@ function applyAccountColorStyle() {
   $('#msg-list-pane').dataset.acctStyle = state.settings?.accountColorStyle || 'chip';
 }
 
+/** "Unread · 3" / "Read" — the heading over each half of an unread-first list. */
+function groupHeadRow(group) {
+  const li = document.createElement('li');
+  li.className = 'msg-group-head';
+  const n = group === 'unread' ? state.messages.filter(rowUnread).length : 0;
+  li.textContent = group === 'unread' ? `${I18n.t('Unread messages')} · ${n}` : I18n.t('Read messages');
+  return li;
+}
+
+/** Mirrors settings.unreadFirst onto its toolbar button. */
+function syncUnreadFirstButton() {
+  const btn = $('#btn-unread-first');
+  if (!btn) return;
+  const on = !!state.settings?.unreadFirst;
+  btn.classList.toggle('active', on);
+  btn.setAttribute('aria-pressed', String(on));
+}
+
 /** Signature of {uid, seen, flagged, deleted} per message, order-sensitive —
  * used to detect "nothing actually changed" so a silent background refresh
  * can skip touching the DOM entirely instead of causing a visible flash. */
@@ -5743,6 +5818,10 @@ function messagesSignature(list) {
  * present are removed, and only genuinely new rows get freshly built.
  * Nothing here should be visible as a flash for an unaffected row. */
 function patchList() {
+  // The group headings are not keyed rows, so the in-place diff below cannot
+  // move them; with "Unread first" on, repaint instead (still only when the
+  // signature says something changed — see reconcileMessages).
+  if (unreadFirstActive()) { renderList(); return; }
   const ul = $('#msg-list');
   $('#lh-chip').hidden = !state.messages.some((m) => rowAccount(m));
   updateSortHeader();
@@ -6138,6 +6217,8 @@ async function openMessage(m, { stepped = false } = {}) {
   if (!stepped) navPush(); // hardware back closes this message instead of exiting — see the block above closeMessage()
   clearMarkReadTimers(); // whatever was open is being replaced — it no longer counts as "read for long enough"
   state.openKey = rowKey(m);
+  // Unread first: hold this row in the unread half while it is being read.
+  stickyOpen = unreadFirstActive() && rowUnread(m) ? { key: state.openKey, view: listView() } : null;
   renderList();
   // Where it sits in the list, for stepMessage: with "unread only" on, the row
   // being read can drop out of the list once it is marked read, and the swipe
@@ -7980,6 +8061,19 @@ function bindToolbar() {
   // Checked/unchecked icon buttons, not native checkboxes — toggling one flips
   // .active (see .icon-btn.active in app.css) and aria-pressed together so the
   // pressed-look and the accessible state never drift apart.
+  // Persisted, unlike the two filters below: it is a way of reading the list,
+  // not a narrowing of it.
+  $('#btn-unread-first').addEventListener('click', async () => {
+    try {
+      state.settings = await saveServerSettings({ unreadFirst: !state.settings.unreadFirst });
+    } catch (err) {
+      toast('Save failed: ' + err.message);
+      return;
+    }
+    syncUnreadFirstButton();
+    state.page = 1;
+    loadMessages();
+  });
   $('#btn-unread-only').addEventListener('click', (e) => {
     const pressed = e.currentTarget.classList.toggle('active');
     e.currentTarget.setAttribute('aria-pressed', String(pressed));
@@ -8029,6 +8123,9 @@ function bindToolbar() {
     // backgroundSyncActive/pollSyncStatus) — triggering a second one on top
     // would just add load for no benefit.
     if (manualRefreshInFlight || backgroundSyncActive) return;
+    // A refresh asked for by hand shows the list as it really is: the message
+    // being read goes to its real place in an unread-first list.
+    stickyOpen = null;
     manualRefreshInFlight = true;
     updateRefreshSpin();
     try {
@@ -8369,6 +8466,7 @@ async function boot() {
   applyReadingPane();
   applyColumnWidths();
   applyListLayout();
+  syncUnreadFirstButton();
   initColumnResizers();
   initListHeader();
   bindToolbar();

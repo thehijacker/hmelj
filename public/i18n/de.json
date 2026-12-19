@@ -1617,7 +1617,11 @@
     "Whole row tinted": "Ganze Zeile eingefärbt",
     "Side bar and light tint": "Seitenbalken und leichte Tönung",
     "Account name as a tag": "Kontoname als Etikett",
-    "How clearly each row shows which mail account it belongs to, in the account's own colour (Settings › Mail accounts). With a side bar, unread mail is shown by bold text alone.": "Wie deutlich jede Zeile zeigt, zu welchem Mail-Konto sie gehört, in der Farbe des Kontos (Einstellungen › Mail-Konten). Mit Seitenbalken werden ungelesene Nachrichten nur durch Fettschrift markiert."
+    "How clearly each row shows which mail account it belongs to, in the account's own colour (Settings › Mail accounts). With a side bar, unread mail is shown by bold text alone.": "Wie deutlich jede Zeile zeigt, zu welchem Mail-Konto sie gehört, in der Farbe des Kontos (Einstellungen › Mail-Konten). Mit Seitenbalken werden ungelesene Nachrichten nur durch Fettschrift markiert.",
+    "Unread first": "Ungelesene zuerst",
+    "Unread messages": "Ungelesen",
+    "Read messages": "Gelesen",
+    "Lists unread mail at the top, then everything already read, each in date order. A message you open stays where it is until the list is opened again. Not applied to search results. Also on the button above the message list.": "Zeigt ungelesene Nachrichten oben, darunter alle bereits gelesenen, jeweils nach Datum. Eine geöffnete Nachricht bleibt an ihrem Platz, bis die Liste erneut geöffnet wird. Gilt nicht für Suchergebnisse. Auch über die Schaltfläche über der Nachrichtenliste."
   },
   "prefixes": [
     [

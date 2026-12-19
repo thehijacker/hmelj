@@ -56,6 +56,7 @@ const SHELL = [
   '/js/calendar.js',
   '/js/shortcuts.js',
   '/js/composeGuards.js',
+  '/js/unreadFirst.js',
   '/js/app.js',
   // Icons drawn into the app's own chrome (see app.js#iconHtml). They are in
   // the shell rather than left to runtime caching because they are on the
@@ -72,6 +73,7 @@ const SHELL = [
   '/images/select.svg',
   '/images/layout.svg',
   '/images/unread.svg',
+  '/images/unread-first.svg',
   '/images/mute.svg',
   '/images/star.svg',
   // Select mode's own toolbar (unread.svg and delete.svg above serve it too).

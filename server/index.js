@@ -1177,6 +1177,15 @@ function conversationsOn({ q, unreadOnly, flaggedOnly } = {}) {
   return !!store.getSettings().conversationView && !q && !unreadOnly && !flaggedOnly;
 }
 
+/**
+ * Should this listing put unread mail first (Settings › unreadFirst, the
+ * list toolbar's toggle)? Not for a search: results are read in the order
+ * they match, and splitting them by read state would only hide the newest.
+ */
+function unreadFirstOn({ q } = {}) {
+  return !!store.getSettings().unreadFirst && !q;
+}
+
 // cache.queryUnified, correct when `groups` spans multiple real owner keys.
 // cache.queryUnified assumes one uniform userKey for its whole `accounts`
 // list — true only within one owner's cache namespace. This calls it once
@@ -1187,13 +1196,14 @@ function conversationsOn({ q, unreadOnly, flaggedOnly } = {}) {
 function queryUnifiedGrouped(groups, { box, page, pageSize, q, unreadOnly, flaggedOnly, mutedPairs }) {
   const need = page * pageSize;
   const threaded = conversationsOn({ q, unreadOnly, flaggedOnly });
+  const unreadFirst = unreadFirstOn({ q });
   const groupResults = [];
   for (const [groupKey, groupAccounts] of groups) {
     groupResults.push(
-      cache.queryUnified(groupKey, groupAccounts, { box, page: 1, pageSize: need, q, unreadOnly, flaggedOnly, mutedPairs, threaded })
+      cache.queryUnified(groupKey, groupAccounts, { box, page: 1, pageSize: need, q, unreadOnly, flaggedOnly, mutedPairs, threaded, unreadFirst })
     );
   }
-  return mergeGroupResults(groupResults, page, pageSize);
+  return mergeGroupResults(groupResults, page, pageSize, { unreadFirst });
 }
 
 // schedule.mutedFolderPairsFor, correct across owner-key groups — same
@@ -3487,6 +3497,7 @@ app.get('/api/messages/:folder', wrap(async (req, res) => {
         // The COUNT is over the whole conversation, so the number on a row is
         // the number of messages that open from it — wherever they are filed.
         threaded: conversationsOn({ q, unreadOnly, flaggedOnly }),
+        unreadFirst: unreadFirstOn({ q }),
         threadFolders: listScopeFolders(acc, uKey, folder),
         convoFolders: threadScopeFolders(acc, uKey, folder),
         indexed: !!acc.searchIndex,
