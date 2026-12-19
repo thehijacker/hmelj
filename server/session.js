@@ -11,6 +11,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { config } from './config.js';
+import { deleteUserKey } from './cache.js';
 // Circular with accounts.js (it imports currentUser from here) — safe for
 // the same reason the existing ewsClient.js/accounts.js circular pair
 // already documented is: both sides only touch the other's export from
@@ -106,6 +107,20 @@ export function hasAnyUser() {
   return loadUsers().length > 0;
 }
 
+/**
+ * A brand-new user must start empty. Everything of theirs is keyed by their
+ * NAME (userKey), so a folder or cache rows already sitting under it belong to
+ * someone deleted before deleteUser cleaned up after itself (Hmelj < 1.2.2) —
+ * and the new user would otherwise open straight into that person's mailboxes,
+ * stored passwords included. Moved aside, not deleted: see retireUserDir.
+ */
+function clearLeftovers(norm) {
+  const uKey = userKey(norm);
+  const moved = retireUserDir(uKey);
+  if (config.cacheEnabled) deleteUserKey(uKey);
+  if (moved) console.warn(`New user "${norm}": a previous user's folder by that name was moved to ${moved}`);
+}
+
 export function createUser(username, password) {
   const norm = String(username).trim().toLowerCase();
   if (!/^[^\s]{2,}$/.test(norm)) throw new Error('Invalid username');
@@ -121,6 +136,7 @@ export function createUser(username, password) {
     salt, hash: scryptHash(password, salt),
     createdAt: new Date().toISOString(), isAdmin: users.length === 0, disabled: false,
   };
+  clearLeftovers(norm);
   users.push(user);
   saveUsers(users);
   return user;
@@ -146,6 +162,7 @@ export function createMailboxUser(email, { admin = false } = {}) {
     createdAt: new Date().toISOString(), isAdmin: users.length === 0 || !!admin, disabled: false,
     auth: 'imap',
   };
+  clearLeftovers(norm);
   users.push(user);
   saveUsers(users);
   return user;
