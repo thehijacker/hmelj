@@ -7,7 +7,7 @@ manual work, the minor when features are added, the patch for fixes.
 Work that has not been released yet collects under **Unreleased**. The version number is
 set when the release is tagged — entries are never given one in advance.
 
-## Unreleased
+## 1.2.2 — 2026-12-19
 
 ### Security: a crafted send or draft request could attach files from the Hmelj server, or fetch URLs from it
 
