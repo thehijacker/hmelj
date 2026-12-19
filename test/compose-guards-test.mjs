@@ -118,8 +118,17 @@ for (const s of [
 for (const s of ['Unsere Solaranlage läuft gut.', 'Bis morgen, viele Grüße']) ok(!G.mentionsAttachment(s, 'de'), JSON.stringify(s) + ' — no false alarm');
 ok(G.mentionsAttachment('Anbei die Datei.'), 'German is found when the language is not settled (auto)');
 
+console.log('\nFrench');
+for (const s of [
+  'Ci-joint la facture.', 'Vous trouverez en pièce jointe le devis.', 'Je vous joins les photos.',
+  'Voir le document en PJ.', 'Le contrat est en annexe.', 'Voici les pieces jointes demandées.',
+  'Je te joins le fichier.', 'Les photos ci-jointes.',
+]) ok(G.mentionsAttachment(s, 'fr'), JSON.stringify(s));
+for (const s of ['Je rejoins l\'équipe lundi.', 'Bonne journée, à demain', 'Il nous a rejoints hier.']) ok(!G.mentionsAttachment(s, 'fr'), JSON.stringify(s) + ' — no false alarm');
+ok(G.mentionsAttachment('Ci-joint le fichier.'), 'French is found when the language is not settled (auto)');
+
 console.log('\nadding a language is adding one array');
-ok(Object.keys(G.ATTACH_WORDS).sort().join() === 'de,en,sl', 'the table is keyed by language and nothing else');
+ok(Object.keys(G.ATTACH_WORDS).sort().join() === 'de,en,fr,sl', 'the table is keyed by language and nothing else');
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
