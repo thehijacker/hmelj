@@ -5370,6 +5370,13 @@ function buildRow(m) {
   const chipAccount = rowAccount(m);
   const chip = chipAccount
     ? `<span class="acct-chip" style="--chip:${escAttr(chipAccount.color)}" title="${escAttr(chipAccount.label)} — ${escAttr(I18n.t('click to mark read/unread'))}">${esc(acctInitials(chipAccount.label))}</span>` : '';
+  // Settings › accountColorStyle: the row's own colour, for the bar/tint/label
+  // styles in app.css. The label is always in the markup (at the start of the
+  // subject cell, so every layout has room for it) and CSS shows it only in
+  // the "label" style, so switching styles needs no rebuild of the rows.
+  if (chipAccount?.color) li.style.setProperty('--acct', chipAccount.color);
+  const acctLabel = chipAccount
+    ? `<span class="m-acct-label" data-no-i18n>${esc(chipAccount.label)}</span>` : '';
   li.innerHTML = `
     <label class="cb" title="Select"><input type="checkbox" ${state.selected.has(rowKey(m)) ? 'checked' : ''}></label>
     <button class="m-star ${rowStarred(m) ? 'on' : ''}" title="Star">${rowStarred(m) ? '★' : '☆'}</button>
@@ -5383,7 +5390,7 @@ function buildRow(m) {
          subject was rewritten by a Settings > Subject rule
          (server/subjectRules.js), so hovering a shortened row still shows what
          the sender actually wrote. -->
-    <span class="m-subject" data-no-i18n title="${escAttr(m.subjectOriginal || m.subject || '')}">${draftMarkHtml(m)}${answerMarkHtml(m)}${threadMarkHtml(m)}${esc(m.subject)}</span>
+    <span class="m-subject" data-no-i18n title="${escAttr(m.subjectOriginal || m.subject || '')}">${acctLabel}${draftMarkHtml(m)}${answerMarkHtml(m)}${threadMarkHtml(m)}${esc(m.subject)}</span>
     ${m.hasAttachment ? '<span class="m-attach" title="Has attachment">📎</span>' : ''}
     <span class="m-date" title="${escAttr(fmtDate(m.date, { long: true }))}">${esc(fmtDate(m.date))}</span>`;
   li.querySelector('.m-star').addEventListener('click', async (e) => {
@@ -5661,6 +5668,7 @@ function renderList() {
   if (inCalendar()) return;
   const ul = $('#msg-list');
   ul.innerHTML = '';
+  applyAccountColorStyle();
   $('#lh-chip').hidden = !state.messages.some((m) => rowAccount(m));
   updateSortHeader();
   // These rows were assembled on this device out of saved message headers, not
@@ -5710,6 +5718,12 @@ function applyListLayout() {
   for (const btn of $$('#layout-menu button')) btn.classList.toggle('active', btn.dataset.layout === chosen);
 }
 matchMedia('(max-width: 900px)').addEventListener('change', () => { if (state.settings) applyListLayout(); });
+
+/** Settings › accountColorStyle, as a data attribute app.css keys off. The
+ *  colour itself rides on each row as --acct (see buildRow). */
+function applyAccountColorStyle() {
+  $('#msg-list-pane').dataset.acctStyle = state.settings?.accountColorStyle || 'chip';
+}
 
 /** Signature of {uid, seen, flagged, deleted} per message, order-sensitive —
  * used to detect "nothing actually changed" so a silent background refresh
