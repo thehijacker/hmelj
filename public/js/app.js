@@ -5463,6 +5463,13 @@ function buildRow(m) {
       // this started from comes back already ticked. It does not clear the set
       // when turning select mode ON, only off.
       for (const k of rowKeys(m)) state.selected.add(k);
+      // The message open in the reading pane is already "selected" as far as
+      // the reader is concerned — Ctrl+clicking a second one means "this one
+      // AS WELL", the way every desktop mail client treats it. Without this
+      // the open message silently dropped out and a Delete took only the
+      // second one.
+      const open = state.openKey != null && renderedRows().find((x) => rowKey(x) === state.openKey);
+      if (open) for (const k of rowKeys(open)) state.selected.add(k);
       setSelectMode(true);
       return;
     }
