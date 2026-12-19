@@ -10,7 +10,7 @@
 //    exist. What this branch contributes is the SIGNAL — the X-Hmelj-Offline
 //    503 below is how api.js tells "nothing answered" from "the server said no",
 //    and it is what makes it reach for the offline store.
-const VERSION = 'hmelj-20261219101';
+const VERSION = 'hmelj-20261219102';
 const SHELL = [
   '/',
   '/index.html',
@@ -27,6 +27,7 @@ const SHELL = [
   '/js/outbox.js',
   '/i18n/en.json',
   '/i18n/de.json',
+  '/i18n/fr.json',
   '/i18n/sl.json',
   '/js/api.js',
   '/js/dialog.js',
