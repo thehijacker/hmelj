@@ -27,7 +27,7 @@
 // Both halves are opt-out (settings.autoAddContacts / settings.learnContactNames)
 // because both write to the user's own data without being asked each time.
 import crypto from 'node:crypto';
-import addressparser from 'nodemailer/lib/addressparser/index.js';
+import addressparser from 'nodemailer/lib/addressparser';
 import { store } from './store.js';
 import { listOwnedAccounts, listOwnedAccountsFor } from './accounts.js';
 import { log } from './log.js';

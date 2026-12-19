@@ -428,6 +428,7 @@
     "Password must be at least 6 characters": "Password must be at least 6 characters",
     "Sign-up is disabled on this Hmelj instance": "Sign-up is disabled on this Hmelj instance",
     "Too many attempts — try again in a minute": "Too many attempts — try again in a minute",
+    "Too many attempts — try again later": "Too many attempts — try again later",
     "Cannot reach the Hmelj server": "Cannot reach the Hmelj server",
     "Log out": "Log out",
     "Stay signed in": "Stay signed in",

@@ -1934,6 +1934,27 @@ export function renameUserKey(oldKey, newKey) {
   tx();
 }
 
+/**
+ * Every cached row a deleted Hmelj user left behind — messages, calendars,
+ * analytics, the log, filter marks, all of it.
+ *
+ * Found by looking, not by a list: any table with a user_key column is
+ * included, so a table added later cannot be forgotten here. Run AFTER each of
+ * the user's accounts went through deleteAccountCache, which also clears the
+ * full-text index (keyed by rowid, not user_key, so this sweep cannot reach it).
+ */
+export function deleteUserKey(userKey) {
+  const tables = db.prepare(
+    "SELECT name FROM sqlite_master WHERE type='table' AND sql LIKE '%user_key%'",
+  ).all().map((r) => r.name);
+  const tx = db.transaction(() => {
+    for (const t of tables) db.prepare(`DELETE FROM "${t.replace(/"/g, '""')}" WHERE user_key=?`).run(userKey);
+  });
+  tx();
+  invalidateStorageReport();
+  return tables.length;
+}
+
 const upsertFolderStmt = db.prepare(`
   INSERT INTO folders (user_key, account_id, path, name, delimiter, parent, special_use, subscribed, hidden, total, unseen, sort_rank)
   VALUES (@userKey, @accountId, @path, @name, @delimiter, @parent, @specialUse, @subscribed, @hidden, @total, @unseen, @sortRank)

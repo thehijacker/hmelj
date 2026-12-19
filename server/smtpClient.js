@@ -1,5 +1,5 @@
 import nodemailer from 'nodemailer';
-import addressparser from 'nodemailer/lib/addressparser/index.js';
+import addressparser from 'nodemailer/lib/addressparser';
 import { config } from './config.js';
 import { store } from './store.js';
 import { appendMessage } from './mailClient.js';
@@ -231,7 +231,7 @@ export async function sendMail(payload) {
   if (acc.type === 'jmap') return tag(await sendMailJmap(acc, mail, payload, ownerUser));
 
   const t = await transporter(acc, ownerUser);
-  const info = await t.sendMail(mail);
+  const info = await t.sendMail(lockDown(mail));
 
   // Save a copy to the sending account's Sent folder via IMAP APPEND — but
   // NOT for Gmail's own SMTP relay. Gmail auto-saves (and labels \Sent) a
@@ -343,12 +343,70 @@ export async function sendRawMessage({ accountId, ownerUser, raw, to }) {
   if (acc.type === 'graph') return runAsAccount(owner, acc.id, () => graphSendRaw(Buffer.from(raw), recipients));
   if (acc.type === 'jmap') return runAsAccount(owner, acc.id, () => jmapSendRaw(Buffer.from(raw), recipients, { saveCopy: false }));
   const t = await transporter(acc, owner);
-  return t.sendMail({ envelope: { from: acc.email, to: [to] }, raw });
+  return t.sendMail(lockDown({ envelope: { from: acc.email, to: [to] }, raw }));
+}
+
+/**
+ * Makes a message object safe to hand to nodemailer.
+ *
+ * nodemailer reads more than strings: for `html`, `text` and an attachment's
+ * content it also takes an object, and `{ path }` reads that file off THIS
+ * server's disk while `{ href }` fetches that URL. The compose payload is the
+ * raw request body, so without this any signed-in user could send themselves a
+ * message with `html: { path: "<DATA_DIR>/secret.key" }` and read the file back
+ * in their inbox — the key that decrypts every stored mailbox password — or use
+ * `href` to reach whatever the server can reach.
+ *
+ * Two layers. The body must be a string (or a Buffer built here), and an
+ * attachment keeps only the fields Hmelj itself ever sets. Then nodemailer's own
+ * disableFileAccess/disableUrlAccess, which make it refuse a path or a URL even
+ * if one still got through somewhere. Applied at every exit: buildRaw (drafts,
+ * EWS, Graph, JMAP, the Sent copy) and the SMTP transporter's sendMail.
+ */
+const isBody = (v) => v == null || typeof v === 'string' || Buffer.isBuffer(v);
+export function lockDown(mail) {
+  if (!isBody(mail.html) || !isBody(mail.text)) {
+    throw Object.assign(new Error('The message body must be text'), { status: 400 });
+  }
+  if (mail.attachments != null && !Array.isArray(mail.attachments)) {
+    throw Object.assign(new Error('Attachments must be a list'), { status: 400 });
+  }
+  const attachments = (mail.attachments || []).map((a) => {
+    if (!isBody(a?.content)) throw Object.assign(new Error('An attachment has no usable content'), { status: 400 });
+    const str = (v) => (v == null ? undefined : String(v));
+    return {
+      filename: str(a.filename),
+      content: a.content,
+      contentType: str(a.contentType),
+      cid: str(a.cid),
+    };
+  });
+  return {
+    ...mail,
+    ...(mail.attachments ? { attachments } : {}),
+    disableFileAccess: true,
+    disableUrlAccess: true,
+  };
+}
+
+/** The same rule, checked on the compose payload itself — for /api/send, where
+ *  undo-send and send-later queue the payload, so a bad body has to be refused
+ *  while there is still a compose window open to show the error in. */
+export function assertComposePayload(payload) {
+  const bad = (v) => v != null && typeof v !== 'string';
+  if (bad(payload?.html) || bad(payload?.text)) {
+    throw Object.assign(new Error('The message body must be text'), { status: 400 });
+  }
+  const list = payload?.attachments;
+  if (list != null && (!Array.isArray(list) || list.some((a) => typeof a?.contentBase64 !== 'string'))) {
+    throw Object.assign(new Error('An attachment has no usable content'), { status: 400 });
+  }
 }
 
 export async function buildRaw(mail) {
-  const { default: MailComposer } = await import('nodemailer/lib/mail-composer/index.js');
+  const { default: MailComposer } = await import('nodemailer/lib/mail-composer');
+  const safe = lockDown(mail);
   return new Promise((resolve, reject) => {
-    new MailComposer(mail).compile().build((err, message) => (err ? reject(err) : resolve(message)));
+    new MailComposer(safe).compile().build((err, message) => (err ? reject(err) : resolve(message)));
   });
 }

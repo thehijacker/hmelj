@@ -12,7 +12,7 @@ import multer from 'multer';
 import { config } from './config.js';
 import { store } from './store.js';
 import * as imap from './mailClient.js';
-import { sendMail, buildRaw, resolveIdentityAndAccount, sendRawMessage } from './smtpClient.js';
+import { sendMail, buildRaw, resolveIdentityAndAccount, sendRawMessage, assertComposePayload } from './smtpClient.js';
 import { buildMdn, receiptAddressOf } from './readReceipt.js';
 import { collapseQuotedHtml, anchorsIn } from './quoteCollapse.js';
 import { isSafePostTarget, parseMailto, pickUnsubscribeAnchor, ONE_CLICK_BODY } from './unsubscribe.js';
@@ -31,6 +31,7 @@ import {
   setSessionCookie, clearSessionCookie, parseCookies, COOKIE_NAME,
   createUser, verifyUser, hasAnyUser, findUser, isMailboxUser,
   loginAllowed, loginFailed, loginSucceeded,
+  secondFactorAllowed, secondFactorFailed, secondFactorSucceeded,
   isAdminUser, listUsers, setUserDisabled, deleteUser, getAllowSignup, setAllowSignup,
   changePassword, renameUser,
   totpEnabled, getTotp, setPendingTotp, enableTotp, disableTotp, resetRecoveryCodes, verifySecondFactor,
@@ -111,6 +112,34 @@ app.use((req, res, next) => {
     proxyHintShown = true;
     log.warn(`Requests arrive with X-Forwarded-For but TRUST_PROXY is not set, so client addresses are taken from the connection (${req.socket?.remoteAddress || 'unknown'}). If Hmelj is behind a reverse proxy, set TRUST_PROXY=1 (or the proxy's address) so the login lockout and the logs see each visitor separately.`);
   }
+  next();
+});
+/*
+ * Browser hardening on every response.
+ *
+ * - frame-ancestors / X-Frame-Options: nothing outside Hmelj may put Hmelj in
+ *   a frame — the clickjacking setup for "press Delete all" under a decoy.
+ *   'self' because the app frames its own pages (message.html in index.html).
+ * - nosniff: an attachment served as text/plain stays text, rather than
+ *   being sniffed into HTML that runs on this origin.
+ * - Referrer-Policy same-origin: a remote image a user DOES allow in a
+ *   message is still not told which Hmelj server, or which page of it, it was
+ *   opened from.
+ * - object-src / base-uri: plugins and a <base href> that would re-point
+ *   every relative URL — neither is used anywhere.
+ *
+ * Deliberately NOT a script-src. The pages carry inline scripts and on*=
+ * handlers, and the message frame is srcdoc, which INHERITS this policy — a
+ * script rule here would switch off its theme script too. That is its own,
+ * larger change; see notes-archive/SECURITY-AUDIT-2026-12-19.md.
+ */
+app.use((req, res, next) => {
+  res.set({
+    'Content-Security-Policy': "frame-ancestors 'self'; object-src 'none'; base-uri 'self'",
+    'X-Frame-Options': 'SAMEORIGIN',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'same-origin',
+  });
   next();
 });
 app.use(express.json({ limit: '50mb' })); // attachments come base64 in JSON
@@ -463,13 +492,22 @@ app.post('/api/login/totp', wrap(async (req, res) => {
     loginFailed(ip);
     return res.status(401).json({ error: 'That sign-in expired — start again' });
   }
+  // The user's own code budget, which a correct password does NOT reset — see
+  // session.js#secondFactorFailed for why the per-IP one above is not enough.
+  // The ticket is already spent either way (claimTicket), so a locked user
+  // starts again from the password.
+  if (!secondFactorAllowed(pending.userId)) {
+    return res.status(429).json({ error: 'Too many attempts — try again later' });
+  }
   const user = listUsers().find((u) => u.id === pending.userId);
   if (!user || user.disabled || !verifySecondFactor(pending.userId, code)) {
     loginFailed(ip);
+    secondFactorFailed(pending.userId);
     log.warn(`Second factor failed for "${user?.username || pending.userId}" from ${ip}`);
     return res.status(401).json({ error: 'That code is not right' });
   }
   loginSucceeded(ip);
+  secondFactorSucceeded(pending.userId);
   const token = createSession(user, remember !== false);
   setSessionCookie(res, token, req, remember !== false);
   log.info(`Logged in: ${user.username} (second factor)`);
@@ -517,6 +555,12 @@ app.get('/oauth/callback', wrap(async (req, res) => {
     errorDescription: req.query.error_description,
   });
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // The state echoed into the <script> below is cut down to the base64url
+  // alphabet a real one is minted in (oauth.js#startFlow) — the only form the
+  // waiting tab will ever match. It is the raw query string otherwise, which
+  // nobody vouches for, and JSON.stringify does not escape `</script>`: a link
+  // to /oauth/callback?state=</script><script>… ran its own script on Hmelj's
+  // origin, as whoever clicked it.
   const title = result.ok ? 'Signed in' : 'Sign-in failed';
   const body = result.ok
     ? `<p class="ok">✅ Signed in as <strong>${esc(result.email)}</strong></p>
@@ -546,7 +590,7 @@ app.get('/oauth/callback', wrap(async (req, res) => {
  // the opener is also polling /api/oauth/status, which is what makes the
  // Android Custom Tab and blocked-popup cases work at all.
  try { window.opener && window.opener.postMessage(
-   { type: 'hmelj-oauth-done', state: ${JSON.stringify(String(req.query.state || ''))} },
+   { type: 'hmelj-oauth-done', state: ${JSON.stringify(String(req.query.state || '').replace(/[^A-Za-z0-9_-]/g, ''))} },
    window.location.origin); } catch (e) {}
  try { window.close(); } catch (e) {}
 </script></body></html>`);
@@ -591,7 +635,18 @@ app.patch('/api/admin/users/:id', requireAdmin, wrap(async (req, res) => {
 }));
 app.delete('/api/admin/users/:id', requireAdmin, wrap(async (req, res) => {
   try {
+    const target = listUsers().find((u) => u.id === req.params.id);
+    const uKey = target ? userKey(target.username) : null;
+    // Read before deleteUser moves the folder they are listed in.
+    const accountIds = uKey ? accounts.accountIdsOf(uKey) : [];
     deleteUser(req.params.id, currentUser().userId);
+    // Only after deleteUser succeeded — it refuses the last admin and oneself,
+    // and none of this must happen then. A user's leftovers keyed by their
+    // NAME would otherwise pass to whoever takes that name next.
+    const grants = accounts.forgetDeletedUser(uKey, target.id, accountIds);
+    if (config.cacheEnabled) cache.deleteUserKey(uKey);
+    sync.reschedule();
+    log.info(`Deleted user "${target.username}" — ${accountIds.length} mail account(s), ${grants} share grant(s) removed`);
     res.json({ ok: true });
   } catch (e) {
     res.status(400).json({ error: e.message });
@@ -606,7 +661,7 @@ app.patch('/api/admin/settings', requireAdmin, (req, res) => {
 // ---------- current user's own login (username + password — distinct from mail accounts) ----------
 app.post('/api/account/password', wrap(async (req, res) => {
   try {
-    changePassword(currentUser().userId, req.body?.currentPassword || '', req.body?.newPassword || '');
+    changePassword(currentUser().userId, req.body?.currentPassword || '', req.body?.newPassword || '', parseCookies(req)[COOKIE_NAME]);
     res.json({ ok: true });
   } catch (e) {
     res.status(400).json({ error: e.message });
@@ -690,6 +745,10 @@ app.post('/api/account/username', wrap(async (req, res) => {
   try {
     const { oldKey, newKey, unchanged } = renameUser(currentUser().userId, req.body?.newUsername || '');
     if (!unchanged) {
+      // Rows a long-deleted user left under the new name — the same leftover
+      // renameUser moves out of the way on disk. Merged in, they would show up
+      // as the renamed user's own mail.
+      if (config.cacheEnabled) cache.deleteUserKey(newKey);
       if (config.cacheEnabled) cache.renameUserKey(oldKey, newKey);
       // The rename just invalidated every session for this user (including
       // this request's) — send them back to the login screen instead of
@@ -3468,31 +3527,88 @@ app.get('/api/messages/:folder', wrap(async (req, res) => {
 }));
 
 /**
+ * The one answer to "would a browser fetch this from the internet, and is that
+ * host one the user trusts?" — for every <img src>, srcset entry, legacy
+ * background="" and CSS url()/string in a message.
+ *
+ * Every check used to be /^https?:/ on the raw value, which is not how a
+ * browser reads a URL. It strips leading/trailing whitespace and control
+ * characters and drops tabs/newlines inside, treats `\` as `/`, and resolves a
+ * scheme-relative `//tracker.example/p.gif` against the page — so ` https://…`,
+ * `//host/…` and `\\host/…` all loaded with the external-image setting off and
+ * the "N images blocked" banner saying 0.
+ *
+ * Returns { url, host } for a remote URL (url as the browser would request it;
+ * host '' when it cannot be parsed — never trusted), or null for anything
+ * that is not remote: cid:, data:, a relative path, an empty value.
+ */
+function remoteTarget(raw) {
+  const v = String(raw ?? '').replace(/^[\u0000-\u0020]+|[\u0000-\u0020]+$/g, '').replace(/[\t\n\r]/g, '').replace(/\\/g, '/');
+  let url;
+  if (/^https?:/i.test(v)) url = v;
+  else if (v.startsWith('//')) url = 'https:' + v;
+  else return null;
+  let host = '';
+  try { host = new URL(url).hostname; } catch { /* unparsable → untrusted */ }
+  return { url, host };
+}
+
+/** Whether the user's image settings let this host load. */
+function hostAllowed(host, allowRemote) {
+  if (allowRemote === true) return true;
+  return !!host && Array.isArray(allowRemote) && allowRemote.some((d) => host === d || host.endsWith('.' + d));
+}
+
+/* CSS escapes that spell out ordinary URL/identifier characters — `\75 rl(`
+ * is `url(` to a browser and `h\74tps\3a //` is `https://`. Decoded before any
+ * check runs, so obfuscation cannot hide a URL from it. Only these characters:
+ * decoding a `\22` (a quote) or `\7d` (a brace) would change where a string or
+ * a rule ends and so what the stylesheet means. */
+const CSS_PLAIN_CHAR = /^[a-z0-9\-_:/.?=&%#@~+]$/i;
+function decodeCssEscapes(css) {
+  return css.replace(/\\(?:([0-9a-f]{1,6})[ \t\n\r\f]?|([^0-9a-f\n\r\f]))/gi, (m, hex, ch) => {
+    const c = hex ? String.fromCodePoint(Math.min(parseInt(hex, 16), 0x10ffff) || 0xfffd) : ch;
+    return CSS_PLAIN_CHAR.test(c) ? c : m;
+  });
+}
+
+/**
  * CSS gets the same external-resource policy as <img> tags: remote url(...)
  * loads are allowed only per the user's image settings, @import and legacy
  * scriptable constructs are stripped. This closes the "tracking pixel as a
  * CSS background" bypass while keeping newsletter styling intact.
+ *
+ * Two passes. url(...) — every spelling: quoted, unquoted, and a quoted one
+ * with a `)` inside it, which the old pattern could not match and so let
+ * through. Then any quoted string that IS a remote URL, wherever it stands —
+ * image-set("…"), -webkit-image-set, src("…"), and whatever else CSS grows
+ * that takes a bare string, without having to list them. Comments go first,
+ * because `url(/∗∗/"https://…")` is still a url() to a browser.
  */
 function sanitizeCssText(css, allowRemote, onBlocked) {
-  let out = String(css)
+  let out = decodeCssEscapes(String(css))
+    .replace(/\/\*[\s\S]*?(\*\/|$)/g, '')
     .replace(/@import[^;]*(;|$)/gi, '')
     .replace(/expression\s*\(/gi, 'blocked(')
     .replace(/-moz-binding\s*:[^;]*(;|$)/gi, '')
     .replace(/behavior\s*:[^;]*(;|$)/gi, '');
-  out = out.replace(/url\(\s*(['"]?)([^)'"]*)\1\s*\)/gi, (m, _q, target) => {
-    const t = target.replace(/&quot;|&#39;|&amp;/g, '').trim();
+  out = out.replace(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s'"]*))\s*\)/gi, (m, dq, sq, bare) => {
+    const t = (dq ?? sq ?? bare ?? '').trim();
     if (/^data:image\//i.test(t)) return m;           // embedded images are fine
     if (/^cid:/i.test(t)) return m;                    // inert in CSS, harmless
-    if (/^https?:/i.test(t)) {
-      let host = '';
-      try { host = new URL(t).hostname; } catch { /* unparsable → block */ }
-      if (allowRemote === true || (Array.isArray(allowRemote) && allowRemote.some((d) => host === d || host.endsWith('.' + d)))) {
-        return m;
-      }
+    const r = remoteTarget(t);
+    if (r) {
+      if (hostAllowed(r.host, allowRemote)) return m;
       onBlocked();
       return 'none';
     }
     return 'none'; // javascript:, relative, anything odd → drop
+  });
+  out = out.replace(/"([^"]*)"|'([^']*)'/g, (m, dq, sq) => {
+    const r = remoteTarget(dq ?? sq);
+    if (!r || hostAllowed(r.host, allowRemote)) return m;
+    onBlocked();
+    return '""';
   });
   return out;
 }
@@ -3514,9 +3630,9 @@ function sanitizeSrcset(srcset, allowRemote, onBlocked) {
     const trimmed = entry.trim();
     if (!trimmed) continue;
     const [url, descriptor] = trimmed.split(/\s+/, 2);
-    let host = '';
-    try { host = new URL(url).hostname; } catch { continue; } // unparsable → drop this entry
-    if (allowRemote === true || (Array.isArray(allowRemote) && allowRemote.some((d) => host === d || host.endsWith('.' + d)))) {
+    const r = remoteTarget(url);
+    if (!r?.host) { if (r) onBlocked(); continue; } // relative or unparsable → drop this entry
+    if (hostAllowed(r.host, allowRemote)) {
       kept.push(descriptor ? `${url} ${descriptor}` : url);
     } else {
       onBlocked();
@@ -3597,12 +3713,9 @@ function sanitizeMessageHtml(html, { allowRemote, folder, uid }) {
       // of their own (a and img keep their existing ones below, untouched).
       '*': (tag, attribs) => {
         const bg = attribs.background;
-        if (!bg || !/^https?:/i.test(bg)) return { tagName: tag, attribs };
-        let host = '';
-        try { host = new URL(bg).hostname; } catch { /* ignore */ }
-        if (allowRemote === true || (Array.isArray(allowRemote) && allowRemote.some((d) => host === d || host.endsWith('.' + d)))) {
-          return { tagName: tag, attribs };
-        }
+        const r = bg ? remoteTarget(bg) : null;
+        if (!r) return { tagName: tag, attribs };
+        if (hostAllowed(r.host, allowRemote)) return { tagName: tag, attribs };
         blockedRemote++;
         const { background, ...rest } = attribs; // the element's own bgcolor/style (if any) stays as a reasonable placeholder look — same spirit as the <img> blocked-image placeholder
         return { tagName: tag, attribs: { ...rest, 'data-blocked-src': bg } };
@@ -3617,10 +3730,9 @@ function sanitizeMessageHtml(html, { allowRemote, folder, uid }) {
           delete out.srcset; // its entries are original remote/cid refs we haven't rewritten — drop rather than serve a broken one
           return { tagName: 'img', attribs: out };
         }
-        if (/^https?:/i.test(src)) {
-          let host = '';
-          try { host = new URL(src).hostname; } catch { /* ignore */ }
-          if (allowRemote === true || (Array.isArray(allowRemote) && allowRemote.some((d) => host === d || host.endsWith('.' + d)))) {
+        const remote = remoteTarget(src);
+        if (remote) {
+          if (hostAllowed(remote.host, allowRemote)) {
             const out = { ...attribs };
             if (out.srcset) out.srcset = sanitizeSrcset(out.srcset, allowRemote, onBlocked);
             return { tagName: 'img', attribs: out };
@@ -3656,8 +3768,14 @@ function sanitizeMessageHtml(html, { allowRemote, folder, uid }) {
   clean = clean.replace(/(<style[^>]*>)([\s\S]*?)(<\/style>)/gi,
     (m, open, css, close) => open + sanitizeCssText(css, allowRemote, onBlocked) + close);
   // inline style="..." attributes (sanitize-html serializes them double-quoted)
-  clean = clean.replace(/style="([^"]*)"/gi,
-    (m, css) => 'style="' + sanitizeCssText(css, allowRemote, onBlocked) + '"');
+  // Decoded first and re-encoded after: in an attribute a quote arrives as
+  // &quot;, and the string pass in sanitizeCssText has to see the real quotes
+  // to find `background-image: image-set("https://…")`.
+  clean = clean.replace(/style="([^"]*)"/gi, (m, css) => {
+    const decoded = css.replace(/&quot;/g, '"').replace(/&#39;|&#x27;/gi, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+    const safe = sanitizeCssText(decoded, allowRemote, onBlocked);
+    return 'style="' + safe.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '"';
+  });
 
   return { clean, blockedRemote };
 }
@@ -4845,6 +4963,7 @@ app.post('/api/messages/:folder/delete', wrap(async (req, res) => {
  * sendMail()'s own identity-resolved account, which isn't necessarily the
  * same account `?account=` on the URL pointed at). */
 async function saveDraft(payload, acc, previousUid) {
+  assertComposePayload(payload); // a 400 with a reason, not a TypeError 500 from Buffer.from
   const identities = store.getIdentities();
   const identity = identities.find((i) => i.id === payload.identityId) || identities[0] || { email: acc.email };
   // The alias a catch-all identity is writing as (server/catchAll.js), so the
@@ -5148,6 +5267,13 @@ app.post('/api/send', wrap(async (req, res) => {
     return res.status(400).json({ error: e.message });
   }
   if (!payload?.to) return res.status(400).json({ error: 'Add at least one recipient' });
+  // Refused NOW rather than when a queued send runs — see smtpClient.js#lockDown
+  // for what a non-string body could make nodemailer do.
+  try {
+    assertComposePayload(payload);
+  } catch (e) {
+    return res.status(400).json({ error: e.message });
+  }
   let acc, ownerUser, identity;
   try {
     ({ acc, ownerUser, identity } = resolveIdentityAndAccount(payload));

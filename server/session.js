@@ -173,7 +173,11 @@ export function verifyUser(username, password) {
   return ok ? u : null;
 }
 
-export function changePassword(userId, currentPassword, newPassword) {
+/** `keepToken` — the session making the change, which stays signed in. Every
+ *  OTHER session of this user ends: a password is changed most often because
+ *  someone else may know it, and until now whoever had already signed in with
+ *  the old one kept their session for up to its full 90 days. */
+export function changePassword(userId, currentPassword, newPassword, keepToken) {
   const users = loadUsers();
   const target = users.find((u) => u.id === userId);
   if (!target) throw new Error('User not found');
@@ -186,6 +190,7 @@ export function changePassword(userId, currentPassword, newPassword) {
   target.salt = salt;
   target.hash = scryptHash(newPassword, salt);
   saveUsers(users);
+  destroySessionsForUser(userId, keepToken);
 }
 
 /**
@@ -230,7 +235,14 @@ export function renameUser(userId, newUsername) {
   saveUsers(users);
   const oldDir = path.join(config.dataDir, 'users', oldKey);
   const newDir = path.join(config.dataDir, 'users', newKey);
-  if (fs.existsSync(oldDir) && !fs.existsSync(newDir)) fs.renameSync(oldDir, newDir);
+  // Nobody holds this name (checked above), so a folder already sitting at
+  // newDir belonged to a user deleted before deleteUser cleaned up after
+  // itself. It used to WIN: the renamed user's own folder was left where it
+  // was and they woke up inside a stranger's mailboxes. Out of the way first.
+  if (fs.existsSync(oldDir)) {
+    retireUserDir(newKey);
+    fs.renameSync(oldDir, newDir);
+  }
   destroySessionsForUser(userId);
   return { oldKey, newKey, unchanged: false };
 }
@@ -357,8 +369,8 @@ export function listUsers() {
   }));
 }
 
-function destroySessionsForUser(userId) {
-  for (const [t, s] of sessions) if (s.userId === userId) sessions.delete(t);
+function destroySessionsForUser(userId, exceptToken) {
+  for (const [t, s] of sessions) if (s.userId === userId && t !== exceptToken) sessions.delete(t);
   persistSessionsNow();
 }
 
@@ -388,6 +400,29 @@ export function deleteUser(id, actingUserId) {
   }
   saveUsers(users.filter((u) => u.id !== id));
   destroySessionsForUser(id);
+  // The folder goes too. It is named after the USERNAME (userKey), not the
+  // user's id, so leaving it behind handed every mail account, stored
+  // password, contact and calendar in it to the next person who signed up —
+  // or renamed themselves — to the same name.
+  retireUserDir(userKey(target.username));
+}
+
+/**
+ * Moves users/<uKey> out of the way, into DATA_DIR/deleted-users/, rather than
+ * deleting it: an admin who removed the wrong user can still get the folder
+ * back by hand, and nothing a running request still holds open is pulled out
+ * from under it. What matters for safety is that the name is free again —
+ * nothing reads deleted-users/. Emptying that folder is the admin's call.
+ * Returns where it went, or null if there was no folder.
+ */
+export function retireUserDir(uKey) {
+  const dir = path.join(config.dataDir, 'users', uKey);
+  if (!fs.existsSync(dir)) return null;
+  const graveyard = path.join(config.dataDir, 'deleted-users');
+  fs.mkdirSync(graveyard, { recursive: true, mode: 0o700 });
+  const dest = path.join(graveyard, `${uKey}-${new Date().toISOString().replace(/[:.]/g, '-')}`);
+  fs.renameSync(dir, dest);
+  return dest;
 }
 
 /* ---------------- signup toggle (admin-mutable, env is just the default) ---------------- */
@@ -580,8 +615,48 @@ export function loginFailed(ip) {
 }
 export function loginSucceeded(ip) { attempts.delete(ip); }
 
+/* ---------- the second factor's own budget (per user, in memory) ----------
+ *
+ * Separate from the per-IP budget above on purpose. /api/login clears that one
+ * the moment the PASSWORD is right, and every code guess needs a fresh ticket
+ * from /api/login — so on the shared budget, somebody who had the password
+ * could re-run the password step before each guess and never be locked out.
+ * Six digits with a ±1-step window then falls to patience alone.
+ *
+ * Keyed on the user, not the address: the attacker in question already has
+ * the password and can come from any number of addresses. Only a right code
+ * clears it. Each lockout is twice the last (capped at an hour) — a flat
+ * minute would still allow thousands of guesses a day. The price is that
+ * somebody holding the password can make the real user wait at the code step;
+ * someone holding the password is the thing to fix first anyway.
+ */
+const secondFactor = new Map(); // userId -> { count, lockouts, until, last }
+const SECOND_FACTOR_MAX_LOCK_MS = 60 * 60e3;
+
+export function secondFactorAllowed(userId) {
+  const a = secondFactor.get(userId);
+  return !a || !a.until || Date.now() >= a.until;
+}
+export function secondFactorFailed(userId) {
+  const now = Date.now();
+  let a = secondFactor.get(userId);
+  if (!a) a = { count: 0, lockouts: 0, until: 0, last: now };
+  a.count += 1;
+  a.last = now;
+  if (a.count >= MAX_ATTEMPTS) {
+    a.lockouts += 1;
+    a.until = now + Math.min(LOCKOUT_MS * 2 ** (a.lockouts - 1), SECOND_FACTOR_MAX_LOCK_MS);
+    a.count = 0;
+  }
+  secondFactor.set(userId, a);
+}
+export function secondFactorSucceeded(userId) { secondFactor.delete(userId); }
+
 // The map only ever grew; every address that once mistyped stayed in it.
 setInterval(() => {
   const now = Date.now();
   for (const [ip, a] of attempts) if (now >= a.until && now - a.last > ATTEMPT_WINDOW_MS) attempts.delete(ip);
+  // A day of quiet forgets the escalation too, so a user who mistyped their
+  // code last month does not start out on a long lockout.
+  for (const [id, a] of secondFactor) if (now >= a.until && now - a.last > 24 * 3600e3) secondFactor.delete(id);
 }, 5 * 60e3).unref();

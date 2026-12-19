@@ -7,6 +7,26 @@ manual work, the minor when features are added, the patch for fixes.
 Work that has not been released yet collects under **Unreleased**. The version number is
 set when the release is tagged — entries are never given one in advance.
 
+## Unreleased
+
+### Security: a crafted send or draft request could attach files from the Hmelj server, or fetch URLs from it
+
+### Security: two-factor codes could be guessed without limit by someone who already had the password
+
+### Security: a user an account is shared with could have its stored password sent to a server of their choosing
+
+### Security: a link to the OAuth sign-in page could run script in Hmelj as whoever opened it
+
+### Security: a deleted user's folder, mail accounts included, passed to the next user registered or renamed to that name
+
+### Security: some remote images and CSS loaded even with external images blocked
+
+### Security: changing your password now signs out your other sessions
+
+### Security: anti-framing, no-sniff and referrer headers on every response
+
+### Security: updated sanitize-html (2.19), nodemailer (10.6) and other dependencies with published advisories
+
 ## 1.2.1 — 2026-12-16
 
 ### Security: with ALLOWED_MAIL_HOSTS set, a JMAP server could send Hmelj (and the mailbox password) to a host not on the list (GHSA-rc78-49x7-r5jx)

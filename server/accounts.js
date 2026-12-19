@@ -485,6 +485,48 @@ export function leaveSharedAccount(accountId, viewerUserId) {
   return false;
 }
 
+/** A deleted user's grants, taken off every other user's shared accounts.
+ *  A grant names its grantee by username too, and accessorKeysFor() turns that
+ *  name into a storage key — so a grant left behind would send the shared
+ *  mailbox's new-mail notifications to whoever registers that name next.
+ *  Returns how many grants were removed. */
+export function forgetGrantee(userId) {
+  let removed = 0;
+  for (const u of listUsers()) {
+    const uKey = userKey(u.username);
+    const list = loadRawFor(uKey);
+    let changed = false;
+    for (const a of list) {
+      const before = (a.sharedWith || []).length;
+      if (!before) continue;
+      a.sharedWith = a.sharedWith.filter((s) => grantId(s) !== userId);
+      if (a.sharedWith.length !== before) { removed += before - a.sharedWith.length; changed = true; }
+    }
+    if (changed) saveRawFor(uKey, list);
+  }
+  sharedInCache.clear();
+  return removed;
+}
+
+/** The ids of a user's own mail accounts, read before their folder is moved
+ *  away (session.js#deleteUser) so the cleanup below still knows them. */
+export function accountIdsOf(uKey) {
+  return loadRawFor(uKey).map((a) => a.id);
+}
+
+/** Everything a deleted user left OUTSIDE their own folder: cached mail and
+ *  its search index per account (deleteAccountCache, which also clears the
+ *  full-text rows that a plain user_key sweep cannot reach), in-memory bearer
+ *  tokens, and grants on other people's accounts. The caller follows up with
+ *  cache.deleteUserKey for the rest of the cache. */
+export function forgetDeletedUser(uKey, userId, accountIds) {
+  for (const id of accountIds) {
+    try { deleteAccountCache(uKey, id); } catch (e) { alog.warn(`Could not clear cache of ${id}:`, e.message); }
+    oauth.forgetTokens(uKey, id);
+  }
+  return forgetGrantee(userId);
+}
+
 function getAccountFrom(list, accountId) {
   const a = list.find((x) => x.id === accountId);
   if (!a) throw new Error('Mail account not found');
@@ -1095,6 +1137,16 @@ function describeXoauthError(e, providerId) {
  * from a stored record that doesn't exist yet.
  */
 export async function testConnection(input) {
+  // `id` means "fill in what this form left blank from the stored account" —
+  // its password, or its sign-in. That is the owner's to ask for and nobody
+  // else's. A request carrying ?account=<a shared account> runs under the
+  // OWNER's key (session.js#requireAuth), so without this a grantee could test
+  // the shared account against a server of their own choosing, leave the
+  // password blank, and have the owner's stored password sent to it.
+  // viewerKey, never the swapped userKey: it is always the real caller.
+  if (input.id && !isOwnAccount(currentUser().viewerKey, input.id)) {
+    throw Object.assign(new Error("Only this account's owner can do that"), { status: 403 });
+  }
   if (input.type === 'graph') {
     let accessToken;
     if (input.graph?.state) {

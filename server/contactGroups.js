@@ -28,7 +28,7 @@
 // lose members. The lowercased address is the same identity contacts.js already
 // de-dupes on.
 import crypto from 'node:crypto';
-import addressparser from 'nodemailer/lib/addressparser/index.js';
+import addressparser from 'nodemailer/lib/addressparser';
 
 /** The marker the composer puts in front of a group's name. Cosmetic in the
  *  field, load-bearing in expandGroupsInField: a token wearing it MUST resolve

@@ -428,6 +428,7 @@
     "Password must be at least 6 characters": "Das Passwort muss mindestens 6 Zeichen lang sein",
     "Sign-up is disabled on this Hmelj instance": "Die Registrierung ist auf dieser Hmelj-Instanz deaktiviert",
     "Too many attempts — try again in a minute": "Zu viele Versuche – versuche es in einer Minute erneut",
+    "Too many attempts — try again later": "Zu viele Versuche – versuche es später erneut",
     "Cannot reach the Hmelj server": "Hmelj-Server nicht erreichbar",
     "Log out": "Abmelden",
     "Stay signed in": "Angemeldet bleiben",

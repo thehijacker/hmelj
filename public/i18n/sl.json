@@ -429,6 +429,7 @@
     "Password must be at least 6 characters": "Geslo mora imeti vsaj 6 znakov",
     "Sign-up is disabled on this Hmelj instance": "Registracija je na tej namestitvi Hmelja onemogočena",
     "Too many attempts — try again in a minute": "Preveč poskusov — poskusite znova čez minuto",
+    "Too many attempts — try again later": "Preveč poskusov — poskusite znova pozneje",
     "Cannot reach the Hmelj server": "Strežnika Hmelj ni mogoče doseči",
     "Log out": "Odjava",
     "Stay signed in": "Ostani prijavljen",
