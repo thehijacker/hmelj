@@ -27,7 +27,8 @@ const ok = (c, m, e = '') => { if (c) { pass++; console.log('  ✓ ' + m); } els
 // key that disagreed with it would show up in the fixtures below.
 const key = (m) => `${m?.account?.id || ''}\u0000${m?.folder || 'INBOX'}\u0000${m?.uid}`;
 
-function makeCtx({ messages, openUid = null, activeTag = 'BODY', open = {} } = {}) {
+function makeCtx({ messages, openUid = null, activeTag = 'BODY', open = {}, cancelDelete = false } = {}) {
+  messages = [...messages]; // acting on a row removes it, as the real list does
   const calls = { reply: null, forward: null, toggleRead: [], del: [], refile: [], star: 0, snooze: [], compose: 0, help: 0, back: 0, opened: [] };
   const lis = messages.map((m) => ({
     dataset: { key: key(m) },
@@ -57,7 +58,13 @@ function makeCtx({ messages, openUid = null, activeTag = 'BODY', open = {} } = {
     rowKey: key,
     rowUnread: (m) => !m.seen,
     quickToggleRead: (m) => calls.toggleRead.push(m.uid),
-    quickDelete: (m) => calls.del.push(m.uid),
+    // Like app.js: asks first (always yes here unless cancelDelete), then
+    // takes the row out of the list — asynchronously, as the dialog is.
+    quickDelete: async (m) => {
+      calls.del.push(m.uid);
+      await null;
+      if (!cancelDelete) messages.splice(messages.indexOf(m), 1);
+    },
     quickRefile: (m, box) => calls.refile.push([m.uid, box]),
     refileFor: (m, box) => (box === 'archive' ? { folder: 'INBOX' } : null),
     openMessage: async (m) => { calls.opened.push(m.uid); state.openMessage = { ...m, __folder: 'INBOX' }; },
@@ -137,9 +144,20 @@ console.log('\nacting advances, so a run of mail can be cleared without looking'
   fire({ key: 'j' });               // cursor on 1
   fire({ key: 'delete' });
   ok(calls.del.includes(1), 'Del deletes the cursor row');
-  ok(state.cursorKey === key({ uid: 2 }), 'and the cursor moves on');
+  ok(state.cursorKey === key({ uid: 1 }), 'the cursor stays on it while Delete is still asking');
+  await new Promise((r) => setTimeout(r));
+  ok(state.cursorKey === key({ uid: 2 }), 'and moves on once it is gone');
   fire({ key: 'e' });
   ok(calls.refile.some(([u, b]) => u === 2 && b === 'archive'), 'e archives');
+}
+
+console.log('\na cancelled Delete leaves the cursor where it was');
+{
+  const { fire, state } = makeCtx({ messages: MSGS, cancelDelete: true });
+  fire({ key: 'j' });
+  fire({ key: 'delete' });
+  await new Promise((r) => setTimeout(r));
+  ok(state.cursorKey === key({ uid: 1 }), 'still on the row that was not deleted');
 }
 
 console.log('\nkeys that need no message still work with an empty list');

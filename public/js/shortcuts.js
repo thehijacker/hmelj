@@ -122,16 +122,27 @@ const Shortcuts = (() => {
 
   /** Acts on the cursor row, then advances — the reason a keyboard user can
    *  clear a run of mail without ever looking at the list. */
-  function actOnCursor(fn, { advance = true } = {}) {
+  async function actOnCursor(fn, { advance = true } = {}) {
     const m = current();
     if (!m) return;
+    // Worked out BEFORE acting, while the row is still in the list, but only
+    // applied AFTER: Delete asks first, and moving the outline to the next row
+    // while "Delete this message?" is on screen made it look as if THAT row
+    // was about to go. And if the answer is Cancel the row is still there, so
+    // the cursor has nowhere to move.
+    let next = null;
     if (advance) {
       const all = rows();
       const at = all.findIndex((x) => rowKey(x) === rowKey(m));
-      const next = all[at + 1] || all[at - 1];
-      if (next) { state.cursorKey = rowKey(next); paintCursor(); }
+      next = all[at + 1] || all[at - 1] || null;
     }
-    fn(m);
+    try { await fn(m); } catch (err) { console.error(err); return; }
+    if (!next) return;
+    const still = rows();
+    if (still.some((x) => rowKey(x) === rowKey(m))) return; // cancelled, or the action keeps the row
+    if (!still.some((x) => rowKey(x) === rowKey(next))) return;
+    state.cursorKey = rowKey(next);
+    paintCursor();
   }
 
   /* ---------- the map ----------
