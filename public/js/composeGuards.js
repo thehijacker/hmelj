@@ -41,6 +41,13 @@ const ComposeGuards = (() => {
       'anhang', 'anhänge', 'angehängt', 'anbei', 'beigefügt', 'beiliegend', 'angefügt',
       'anlage', 'im anhang', 'in der anlage', 'hänge ich', 'füge ich',
     ],
+    // French, with and without accents (many people type "piece jointe").
+    // Phrases rather than "joint" alone, which is also an ordinary word.
+    fr: [
+      'ci-joint', 'ci joint', 'pièce jointe', 'pièces jointes', 'piece jointe', 'pieces jointes',
+      'en pj', 'en p.j', 'je joins', 'je vous joins', 'je te joins', 'vous trouverez joint',
+      'en annexe', 'annexé', 'annexe', 'joint à ce', 'joint a ce',
+    ],
   };
 
   /**
