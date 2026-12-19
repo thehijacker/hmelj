@@ -6139,6 +6139,10 @@ async function openMessage(m, { stepped = false } = {}) {
   if (s.readingPane === 'off') {
     window.location.hash = `#msg/${encodeURIComponent(msgFolder)}/${encodeURIComponent(m.uid)}`;
   }
+  // The keyboard cursor follows the message just opened. Left where an earlier
+  // j/k or Delete had put it, it stayed outlined on another row, and the next
+  // Delete removed THAT message instead of the one on screen.
+  state.cursorKey = rowKey(m);
   // A message reached by swiping from another (stepMessage) replaces it rather
   // than stacking on it: Back still goes straight to the list, however many
   // messages were swiped through on the way.
