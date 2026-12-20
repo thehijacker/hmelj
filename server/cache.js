@@ -2108,9 +2108,10 @@ function countMessages({ where, params }) {
   return db.prepare(`SELECT COUNT(*) AS n FROM messages WHERE ${where}`).get(...params).n;
 }
 
-function pageMessages({ where, params, page, pageSize }) {
+function pageMessages({ where, params, page, pageSize, unreadFirst = false }) {
   const total = db.prepare(`SELECT COUNT(*) AS n FROM messages WHERE ${where}`).get(...params).n;
-  const rows = db.prepare(`SELECT * FROM messages WHERE ${where} ORDER BY date DESC LIMIT ? OFFSET ?`)
+  const order = unreadFirst ? 'COALESCE(seen, 0) ASC, date DESC' : 'date DESC';
+  const rows = db.prepare(`SELECT * FROM messages WHERE ${where} ORDER BY ${order} LIMIT ? OFFSET ?`)
     .all(...params, pageSize, (page - 1) * pageSize);
   return { total, rows };
 }
@@ -2133,7 +2134,7 @@ function pageMessages({ where, params, page, pageSize }) {
  * `homeParams`, then LIMIT/OFFSET.
  */
 function pageThreads({ where, params, page, pageSize, tidExpr = TID_EXPR, homeSql = null, homeParams = [],
-  convoWhere = null, convoParams = [] }) {
+  convoWhere = null, convoParams = [], unreadFirst = false }) {
   const scoped = `WITH scoped AS (SELECT *, ${tidExpr} AS tid FROM messages WHERE ${where})`;
   const homeCount = homeSql ? `SUM(CASE WHEN ${homeSql} THEN 1 ELSE 0 END)` : 'COUNT(*)';
   const having = homeSql ? `HAVING ${homeCount} > 0` : '';
@@ -2143,7 +2144,8 @@ function pageThreads({ where, params, page, pageSize, tidExpr = TID_EXPR, homeSq
   ).get(...params, ...homeParams).n;
 
   const heads = db.prepare(
-    `${scoped} SELECT tid, MAX(date) AS d FROM scoped GROUP BY tid ${having} ORDER BY d DESC, tid LIMIT ? OFFSET ?`
+    // Unread first: a conversation counts as unread while any message in it is.
+    `${scoped} SELECT tid, MAX(date) AS d, MIN(COALESCE(seen, 0)) AS s FROM scoped GROUP BY tid ${having} ORDER BY ${unreadFirst ? 's ASC, ' : ''}d DESC, tid LIMIT ? OFFSET ?`
   ).all(...params, ...homeParams, pageSize, (page - 1) * pageSize);
   if (!heads.length) return { total, rows: [] };
 
@@ -2223,7 +2225,7 @@ const EXCLUDED_INBOX_USE = ['\\Trash', '\\Junk', '\\Drafts', '\\Sent'];
  * `accounts` is [{id, label, color, sentFolder}] for the requesting user's
  * mail accounts (cache.js has no notion of accounts on its own).
  */
-export function queryUnified(userKey, accounts, { box, page = 1, pageSize = 50, q = '', unreadOnly = false, flaggedOnly = false, mutedPairs = null, threaded = false, countOnly = false }) {
+export function queryUnified(userKey, accounts, { box, page = 1, pageSize = 50, q = '', unreadOnly = false, flaggedOnly = false, mutedPairs = null, threaded = false, countOnly = false, unreadFirst = false }) {
   if (!accounts.length) return { total: 0, messages: [] };
   const ids = accounts.map((a) => a.id);
   const placeholders = ids.map(() => '?').join(',');
@@ -2316,8 +2318,8 @@ export function queryUnified(userKey, accounts, { box, page = 1, pageSize = 50, 
     ? { convoWhere: `user_key=? AND deleted=0 AND (${convoClauses.join(' OR ')})`, convoParams }
     : {};
   const { total, rows } = threaded
-    ? pageThreads({ where, params, page, pageSize, tidExpr: `account_id || char(0) || ${TID_EXPR}`, ...convo })
-    : pageMessages({ where, params, page, pageSize });
+    ? pageThreads({ where, params, page, pageSize, tidExpr: `account_id || char(0) || ${TID_EXPR}`, ...convo, unreadFirst })
+    : pageMessages({ where, params, page, pageSize, unreadFirst });
 
   const byId = Object.fromEntries(accounts.map((a) => [a.id, a]));
   const messages = rows.map((r) => {
@@ -2346,7 +2348,7 @@ export function queryUnified(userKey, accounts, { box, page = 1, pageSize = 50, 
  * every open — the poller already pays that cost once in the background,
  * on its own schedule, instead of blocking whoever's waiting on a click.
  */
-export function queryFolder(userKey, accountId, folder, { page = 1, pageSize = 50, q = '', unreadOnly = false, flaggedOnly = false, subtreeDelimiter = null, showDeleted = false, threaded = false, threadFolders = [], convoFolders = [], indexed = false, countOnly = false } = {}) {
+export function queryFolder(userKey, accountId, folder, { page = 1, pageSize = 50, q = '', unreadOnly = false, flaggedOnly = false, subtreeDelimiter = null, showDeleted = false, threaded = false, threadFolders = [], convoFolders = [], indexed = false, countOnly = false, unreadFirst = false } = {}) {
   // `subtreeDelimiter` widens the read to this folder AND everything nested under
   // it — what the starred view (flaggedOnly, from /api/messages/:folder's
   // `flagged=1`) means by "starred in Work": the whole Work tree, not just its top
@@ -2398,8 +2400,8 @@ export function queryFolder(userKey, accountId, folder, { page = 1, pageSize = 5
     }
     : {};
   const { total, rows } = threaded
-    ? pageThreads({ where, params, page, pageSize, homeSql: 'folder=?', homeParams: [folder], ...convo })
-    : pageMessages({ where, params, page, pageSize });
+    ? pageThreads({ where, params, page, pageSize, homeSql: 'folder=?', homeParams: [folder], ...convo, unreadFirst })
+    : pageMessages({ where, params, page, pageSize, unreadFirst });
   const messages = threaded ? rows.map((r) => threadRowToMessage(r, homeFolders)) : rows.map(rowToMessage);
   // `total` above is how many rows are actually cached and pageable — for a
   // folder bigger than BACKFILL_LIMIT that's NOT the same as the real

@@ -1617,7 +1617,11 @@
     "Whole row tinted": "Obarvana cela vrstica",
     "Side bar and light tint": "Stranska črta in rahel odtenek",
     "Account name as a tag": "Ime računa kot oznaka",
-    "How clearly each row shows which mail account it belongs to, in the account's own colour (Settings › Mail accounts). With a side bar, unread mail is shown by bold text alone.": "Kako jasno vsaka vrstica pokaže, kateremu poštnemu računu pripada, v barvi računa (Nastavitve › Poštni računi). S stransko črto je neprebrana pošta označena le s krepko pisavo."
+    "How clearly each row shows which mail account it belongs to, in the account's own colour (Settings › Mail accounts). With a side bar, unread mail is shown by bold text alone.": "Kako jasno vsaka vrstica pokaže, kateremu poštnemu računu pripada, v barvi računa (Nastavitve › Poštni računi). S stransko črto je neprebrana pošta označena le s krepko pisavo.",
+    "Unread first": "Neprebrana najprej",
+    "Unread messages": "Neprebrana",
+    "Read messages": "Prebrana",
+    "Lists unread mail at the top, then everything already read, each in date order. A message you open stays where it is until the list is opened again. Not applied to search results. Also on the button above the message list.": "Neprebrano pošto prikaže na vrhu, nato vso že prebrano, oboje po datumu. Sporočilo, ki ga odprete, ostane na svojem mestu, dokler seznama ne odprete znova. Ne velja za rezultate iskanja. Na voljo tudi z gumbom nad seznamom sporočil."
   },
   "prefixes": [
     [

@@ -25,10 +25,12 @@ export function groupByKey(list, keyFor) {
  *  at most that many can rank above it within its own group either. Same
  *  k-way-merge argument unifiedLive already relies on for the live path's
  *  per-account merge (server/index.js). */
-export function mergeGroupResults(groupResults, page, pageSize) {
+export function mergeGroupResults(groupResults, page, pageSize, { unreadFirst = false } = {}) {
   const total = groupResults.reduce((s, r) => s + r.total, 0);
+  // A conversation row is unread while any message in it is (threadUnseen).
+  const unread = (m) => (m.threadUids ? (m.threadUnseen || 0) > 0 : !m.seen);
   const merged = groupResults
     .flatMap((r) => r.messages)
-    .sort((x, y) => new Date(y.date || 0) - new Date(x.date || 0));
+    .sort((x, y) => (unreadFirst ? (unread(y) - unread(x)) : 0) || (new Date(y.date || 0) - new Date(x.date || 0)));
   return { total, messages: merged.slice((page - 1) * pageSize, page * pageSize) };
 }
