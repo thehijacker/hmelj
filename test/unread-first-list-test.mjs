@@ -58,6 +58,16 @@ console.log('\nkeepOpenRow — a message deleted elsewhere is not brought back')
   ok(keys(there) === 'x,z', 'a row the server still returns is not added twice');
 }
 
+console.log('\nkeepOpenRow — an open conversation that gains a reply is not shown twice');
+{
+  const current = [{ k: 10, threadId: 'T', threadUids: [8, 10], threadUnseen: 0 }, { k: 9, threadId: 'S', threadUids: [9] }];
+  const held = { keyOf, sticky: { key: 10, view: INBOX }, view: INBOX, currentView: INBOX, openKey: 10 };
+  const replied = U.keepOpenRow([{ k: 11, threadId: 'T', threadUids: [8, 10, 11] }, { k: 9, threadId: 'S', threadUids: [9] }], current, held);
+  ok(keys(replied) === '11,9', 'the conversation appears once, under its new newest message');
+  const moved = U.keepOpenRow([{ k: 9, threadId: 'S', threadUids: [9] }], current, held);
+  ok(keys(moved) === '9,10', 'and is still kept when the server moved it to another page');
+}
+
 console.log('\nkeepOpenRow — rows from the previous view are never carried over');
 {
   // Switched from INBOX to Work: the inbox rows are still on screen when

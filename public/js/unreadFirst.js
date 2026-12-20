@@ -56,6 +56,11 @@ const UnreadFirst = (() => {
     if (currentView !== view) return fresh;
     if (fresh.some((m) => keyOf(m) === sticky.key)) return fresh;
     const row = current.find((m) => keyOf(m) === sticky.key);
+    // A conversation row is keyed by its newest message, so a reply arriving
+    // (or the newest being deleted) gives the same conversation a new key. It
+    // is on the page already; carrying the old row over would show it twice.
+    const convo = row?.threadUids && row.threadId;
+    if (convo && fresh.some((m) => m.threadUids && m.threadId === convo && m.account?.id === row.account?.id)) return fresh;
     return row ? [...fresh, row] : fresh;
   }
 

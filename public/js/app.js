@@ -7848,10 +7848,10 @@ function printMessage(msg) {
 </style></head><body>
   <div class="p-subject">${esc(msg.subject || '(no subject)')}</div>
   <div class="p-meta">
-    <div><b>From:</b> ${esc(from.name ? from.name + ' <' + from.address + '>' : (from.address || ''))}</div>
-    <div><b>To:</b> ${esc(toLine)}</div>
-    ${ccLine ? `<div><b>Cc:</b> ${esc(ccLine)}</div>` : ''}
-    <div><b>Date:</b> ${esc(fmtDate(msg.date, { long: true }))}</div>
+    <div><b>${esc(I18n.t('From'))}:</b> ${esc(from.name ? from.name + ' <' + from.address + '>' : (from.address || ''))}</div>
+    <div><b>${esc(I18n.t('To'))}:</b> ${esc(toLine)}</div>
+    ${ccLine ? `<div><b>${esc(I18n.t('Cc'))}:</b> ${esc(ccLine)}</div>` : ''}
+    <div><b>${esc(I18n.t('Date'))}:</b> ${esc(fmtDate(msg.date, { long: true }))}</div>
   </div>
   ${body}
 </body></html>`;

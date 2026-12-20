@@ -729,7 +729,7 @@
     "Add to dictionary": "Dodaj v slovar",
     "Also show (and count) messages hidden by the notification scheduler": "Prikaži (in štej) tudi sporočila, ki jih skriva urnik obvestil",
     "Search mail (subject, from, to)": "Iskanje pošte (zadeva, od, za)",
-    "hello world → both words (subject, from, to)\n\"hello world\" → exact phrase\n+hello -world → require / exclude a word\nfrom:alice  to:bob  subject:\"weekly report\"\nbody:word → also search message text (slower)\nis:starred → every starred message, all folders (live)\n-from:newsletter": "hello world → obe besedi (zadeva, od, za)\n\"hello world\" → natančna fraza\n+hello -world → zahtevaj / izključi besedo\nfrom:alice  to:bob  subject:\"tedensko poročilo\"\nbody:beseda → preglej tudi vsebino sporočila (počasneje)\nis:starred → vsa sporočila z zvezdico, vse mape (v živo)\n-from:novice",
+    "hello world → both words (subject, from, to)\n\"hello world\" → exact phrase\n+hello -world → require / exclude a word\nfrom:alice  to:bob  subject:\"weekly report\"\nbody:word → also search message text (slower)\nis:starred → every starred message, all folders (live)\nfiletype:pdf  filetype:xlsx → by attachment type\nhas:attachment → anything with a file on it\n-from:newsletter": "hello world → obe besedi (zadeva, od, za)\n\"hello world\" → natančna fraza\n+hello -world → zahtevaj / izključi besedo\nfrom:alice  to:bob  subject:\"tedensko poročilo\"\nbody:beseda → preglej tudi vsebino sporočila (počasneje)\nis:starred → vsa sporočila z zvezdico, vse mape (v živo)\nfiletype:pdf  filetype:xlsx → po vrsti priponke\nhas:attachment → vse, kar ima priponko\n-from:novice",
     "Reorder accounts": "Preuredi vrstni red računov",
     "Move up": "Premakni navzgor",
     "Move down": "Premakni navzdol",
@@ -1621,9 +1621,97 @@
     "Unread first": "Neprebrana najprej",
     "Unread messages": "Neprebrana",
     "Read messages": "Prebrana",
-    "Lists unread mail at the top, then everything already read, each in date order. A message you open stays where it is until the list is opened again. Not applied to search results. Also on the button above the message list.": "Neprebrano pošto prikaže na vrhu, nato vso že prebrano, oboje po datumu. Sporočilo, ki ga odprete, ostane na svojem mestu, dokler seznama ne odprete znova. Ne velja za rezultate iskanja. Na voljo tudi z gumbom nad seznamom sporočil."
+    "Lists unread mail at the top, then everything already read, each in date order. A message you open stays where it is until you close it or open another. Not applied to search results. Also on the button above the message list.": "Neprebrano pošto prikaže na vrhu, nato vso že prebrano, oboje po datumu. Sporočilo, ki ga odprete, ostane na svojem mestu, dokler ga ne zaprete ali odprete drugega. Ne velja za rezultate iskanja. Na voljo tudi z gumbom nad seznamom sporočil.",
+    "Restore": "Obnovi",
+    "Timed out": "Čas je potekel",
+    "Could not read that file": "Datoteke ni bilo mogoče prebrati",
+    "Could not load the QR code generator": "Generatorja kod QR ni bilo mogoče naložiti",
+    "Only this account's owner can do that": "To lahko stori le lastnik tega računa",
+    "An app password needs at least one scope": "Geslo za aplikacijo potrebuje vsaj eno dovoljenje",
+    "No such app password": "To geslo za aplikacijo ne obstaja",
+    "No such calendar source": "Ta vir koledarja ne obstaja",
+    "A CalDAV source needs a server address": "Vir CalDAV potrebuje naslov strežnika",
+    "This source type needs a mail account to sign in with": "Ta vrsta vira potrebuje poštni račun za prijavo",
+    "No such calendar": "Ta koledar ne obstaja",
+    "An event needs a start time": "Dogodek potrebuje čas začetka",
+    "That event could not be read back": "Dogodka ni bilo mogoče znova prebrati",
+    "No such event": "Ta dogodek ne obstaja",
+    "No such contact source": "Ta vir stikov ne obstaja",
+    "A CardDAV source needs a server address": "Vir CardDAV potrebuje naslov strežnika",
+    "No such published collection": "Ta objavljena zbirka ne obstaja",
+    "A published collection needs at least one source": "Objavljena zbirka potrebuje vsaj en vir",
+    "A folder needs a name": "Mapa potrebuje ime",
+    "Pick 1, 2, 3, 5 or 7 days": "Izberite 1, 2, 3, 5 ali 7 dni",
+    "That reminder is gone": "Tega opomnika ni več",
+    "Font family name required": "Ime družine pisav je obvezno",
+    "Unsupported font file type — use .ttf, .otf, .woff, or .woff2": "Nepodprta vrsta datoteke pisave — uporabite .ttf, .otf, .woff ali .woff2",
+    "Invalid font style": "Neveljaven slog pisave",
+    "Font family not found": "Družine pisav ni mogoče najti",
+    "Family name does not match the existing font family": "Ime družine se ne ujema z obstoječo družino pisav",
+    "Font file is too large (5MB max)": "Datoteka pisave je prevelika (največ 5 MB)",
+    "No font file uploaded": "Nobena datoteka pisave ni bila naložena",
+    "Admin only": "Samo za skrbnike",
+    "Start the setup again": "Nastavitev začnite znova",
+    "That password is not right": "Geslo ni pravilno",
+    "Two-factor authentication is not on": "Dvostopenjsko preverjanje ni vklopljeno",
+    "Not a shared account you have access to": "To ni deljen račun, do katerega imate dostop",
+    "No dictionaries available": "Na voljo ni nobenega slovarja",
+    "No such contact": "Ta stik ne obstaja",
+    "Not an Exchange account": "To ni račun Exchange",
+    "Not a Microsoft account": "To ni Microsoftov račun",
+    "That contact could not be read back — sync it again first.": "Stika ni bilo mogoče znova prebrati — najprej ga znova sinhronizirajte.",
+    "No such address book": "Ta imenik ne obstaja",
+    "That is not a colour": "To ni barva",
+    "That is not an e-mail address": "To ni e-poštni naslov",
+    "Invalid e-mail address": "Neveljaven e-poštni naslov",
+    "A valid month, day and name are required": "Potrebni so veljaven mesec, dan in ime",
+    "Not found": "Ni mogoče najti",
+    "Pick a date": "Izberite datum",
+    "That folder cannot be archived from": "Iz te mape ni mogoče arhivirati",
+    "No such account": "Ta račun ne obstaja",
+    "Nothing to clear": "Ničesar ni za počistiti",
+    "This message is no longer on the server — it was moved, deleted, or already answered.": "Tega sporočila ni več na strežniku — premaknjeno je bilo, izbrisano ali pa je nanj že odgovorjeno.",
+    "This message offers no way to unsubscribe": "To sporočilo ne ponuja možnosti odjave",
+    "Unsubscribe address refused": "Naslov za odjavo je zavrnjen",
+    "This message is not a meeting invitation that can be answered": "To sporočilo ni vabilo na sestanek, na katero bi lahko odgovorili",
+    "This message did not ask for a read receipt": "To sporočilo ni zahtevalo potrdila o branju",
+    "That attachment is not a Word 97-2003 document": "Ta priponka ni dokument Word 97-2003",
+    "This server cannot read .doc files yet — it needs npm install": "Ta strežnik še ne zna brati datotek .doc — potreben je npm install",
+    "This .doc file could not be read": "Te datoteke .doc ni bilo mogoče prebrati",
+    "That message has no attachments": "To sporočilo nima priponk",
+    "No messages given": "Nobeno sporočilo ni podano",
+    "These messages are already there": "Ta sporočila so že tam",
+    "These messages are already snoozed": "Ta sporočila so že preložena",
+    "That snoozed message is no longer there": "Tega preloženega sporočila ni več",
+    "The owner of that mailbox no longer exists": "Lastnik tega nabiralnika ne obstaja več",
+    "The JMAP server address is empty": "Naslov strežnika JMAP je prazen",
+    "Too many redirects from the JMAP server": "Preveč preusmeritev s strežnika JMAP",
+    "This JMAP server offers no mail account for these credentials.": "Ta strežnik JMAP za te prijavne podatke ne ponuja poštnega računa.",
+    "This message no longer exists on the server.": "To sporočilo na strežniku ne obstaja več.",
+    "No recipients": "Ni prejemnikov",
+    "This JMAP account has no sending identity on the server.": "Ta račun JMAP na strežniku nima identitete za pošiljanje.",
+    "This account has no Drafts folder to stage the message in.": "Ta račun nima mape Osnutki, v kateri bi se sporočilo pripravilo.",
+    "This JMAP server does not offer sending (urn:ietf:params:jmap:submission) for this account.": "Ta strežnik JMAP za ta račun ne ponuja pošiljanja (urn:ietf:params:jmap:submission).",
+    "Microsoft Graph did not return an Inbox for this mailbox.": "Microsoft Graph za ta nabiralnik ni vrnil mape Prejeto.",
+    "This sign-in link has expired or was already used. Start again from Hmelj.": "Ta povezava za prijavo je potekla ali pa je bila že uporabljena. Začnite znova v Hmelju.",
+    "This sign-in was already completed.": "Ta prijava je že zaključena.",
+    "A repeating event needs a start date to state its rule from.": "Ponavljajoči se dogodek potrebuje datum začetka, od katerega velja pravilo.",
+    "That is more than a year away": "To je več kot leto dni stran",
+    "The message body must be text": "Vsebina sporočila mora biti besedilo",
+    "Attachments must be a list": "Priponke morajo biti seznam",
+    "An attachment has no usable content": "Priponka nima uporabne vsebine",
+    "That is not a valid secret": "To ni veljaven skrivni ključ",
+    "Those attachments are too large to bundle into one download": "Te priponke so prevelike za en skupen prenos"
   },
   "prefixes": [
+    [
+      "Snoozed the message, but the calendar reminder could not be created: ",
+      "Sporočilo je preloženo, opomnika v koledarju pa ni bilo mogoče ustvariti: "
+    ],
+    [
+      "The mail server refused to send this message: ",
+      "Poštni strežnik je zavrnil pošiljanje tega sporočila: "
+    ],
     [
       "This Hmelj only allows mail accounts on: ",
       "Ta Hmelj dovoli poštne račune samo na: "
@@ -1721,6 +1809,10 @@
       "Označevanje kot prebrano ni uspelo: "
     ],
     [
+      "Read receipt sent to ",
+      "Potrdilo o branju poslano: "
+    ],
+    [
       "Could not schedule: ",
       "Pošiljanja ni bilo mogoče načrtovati: "
     ],
@@ -1735,6 +1827,10 @@
     [
       "Could not cancel: ",
       "Preklic ni uspel: "
+    ],
+    [
+      "Unsubscribed from ",
+      "Odjavljeno: "
     ],
     [
       "Could not start: ",
@@ -1775,6 +1871,10 @@
     [
       "Action failed: ",
       "Dejanje ni uspelo: "
+    ],
+    [
+      "Could not sync ",
+      "Sinhronizacija ni uspela: "
     ],
     [
       "Empty failed: ",
@@ -1921,6 +2021,90 @@
     [
       "^The contact group \"(.*)\" has nobody in it$",
       "V skupini stikov \"$1\" ni nikogar."
+    ],
+    [
+      "^No Hmelj user named \"(.*)\"$",
+      "Uporabnik Hmelja »$1« ne obstaja"
+    ],
+    [
+      "^You signed in as (\\S+), but this account is (\\S+)\\.$",
+      "Prijava je bila izvedena kot $1, ta račun pa je $2."
+    ],
+    [
+      "^This sign-in replaces an IMAP password, but (.*) is not an IMAP account\\.$",
+      "Ta prijava nadomesti geslo IMAP, vendar $1 ni račun IMAP."
+    ],
+    [
+      "^The sender's server answered (\\d+)$",
+      "Pošiljateljev strežnik je odgovoril z $1"
+    ],
+    [
+      "^This Hmelj server has no OAuth client configured for (.*)\\. An admin needs to set it up under Settings → Admin → OAuth providers first\\.$",
+      "Na tem strežniku Hmelj ni nastavljenega odjemalca OAuth za $1. Skrbnik ga mora najprej nastaviti v Nastavitve → Skrbništvo → Ponudniki OAuth."
+    ],
+    [
+      "^The mail server rejected these credentials \\((.*)\\)\\. Check the username and password — an app password works too\\.$",
+      "Poštni strežnik je zavrnil te prijavne podatke ($1). Preverite uporabniško ime in geslo — deluje tudi geslo za aplikacije."
+    ],
+    [
+      "^The JMAP server did not answer within (\\d+)s$",
+      "Strežnik JMAP ni odgovoril v $1 s"
+    ],
+    [
+      "^The JMAP server redirects to a host this Hmelj does not allow \\((.*)\\)\\. Allowed: (.*)$",
+      "Strežnik JMAP preusmerja na gostitelja, ki ga ta Hmelj ne dovoljuje ($1). Dovoljeno: $2"
+    ],
+    [
+      "^The JMAP server sends requests to a host this Hmelj does not allow \\((.*)\\)\\. Allowed: (.*)$",
+      "Strežnik JMAP pošilja zahteve na gostitelja, ki ga ta Hmelj ne dovoljuje ($1). Dovoljeno: $2"
+    ],
+    [
+      "^The message is larger than this server accepts \\((.*) MB\\)$",
+      "Sporočilo je večje, kot ga ta strežnik sprejme ($1 MB)"
+    ],
+    [
+      "^Too many files for one archive \\((\\d+)\\)$",
+      "Preveč datotek za en arhiv ($1)"
+    ],
+    [
+      "^Microsoft Graph timed out after (\\d+)s \\((.*)\\)$",
+      "Microsoft Graph se ni odzval v $1 s ($2)"
+    ],
+    [
+      "^Exchange request timed out after (\\d+)s \\((.*)\\)$",
+      "Exchange se ni odzval v $1 s ($2)"
+    ],
+    [
+      "^Archived (\\d+) message\\(s\\) older than (\\d+) days$",
+      "Arhiviranih sporočil, starejših od $2 dni: $1"
+    ],
+    [
+      "^Calendar sync failed for (.*)$",
+      "Sinhronizacija koledarja ni uspela: $1"
+    ],
+    [
+      "^Contact sync failed for (.*)$",
+      "Sinhronizacija stikov ni uspela: $1"
+    ],
+    [
+      "^Contact sync: (\\d+) added, (\\d+) updated, (\\d+) removed$",
+      "Sinhronizacija stikov: dodanih $1, posodobljenih $2, odstranjenih $3"
+    ],
+    [
+      "^Could not send \"(.*)\"$",
+      "Sporočila »$1« ni bilo mogoče poslati"
+    ],
+    [
+      "^Scheduled message \"(.*)\" could not be sent$",
+      "Načrtovanega sporočila »$1« ni bilo mogoče poslati"
+    ],
+    [
+      "^Filters could not run on (.*)$",
+      "Filtrov ni bilo mogoče zagnati: $1"
+    ],
+    [
+      "^Out-of-office reply to (.*) failed$",
+      "Odgovor o odsotnosti za $1 ni uspel"
     ]
   ]
 }

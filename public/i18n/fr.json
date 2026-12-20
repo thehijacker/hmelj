@@ -729,7 +729,7 @@
     "Add to dictionary": "Ajouter au dictionnaire",
     "Also show (and count) messages hidden by the notification scheduler": "Afficher (et compter) aussi les messages masqués par le planificateur de notifications",
     "Search mail (subject, from, to)": "Rechercher (objet, de, à)",
-    "hello world → both words (subject, from, to)\n\"hello world\" → exact phrase\n+hello -world → require / exclude a word\nfrom:alice  to:bob  subject:\"weekly report\"\nbody:word → also search message text (slower)\nis:starred → every starred message, all folders (live)\n-from:newsletter": "bonjour monde → les deux mots (objet, de, à)\n\"bonjour monde\" → expression exacte\n+bonjour -monde → exiger / exclure un mot\nfrom:alice  to:bob  subject:\"rapport hebdo\"\nbody:mot → cherche aussi dans le texte (plus lent)\nis:starred → tous les messages suivis, tous dossiers (en direct)\n-from:newsletter",
+    "hello world → both words (subject, from, to)\n\"hello world\" → exact phrase\n+hello -world → require / exclude a word\nfrom:alice  to:bob  subject:\"weekly report\"\nbody:word → also search message text (slower)\nis:starred → every starred message, all folders (live)\nfiletype:pdf  filetype:xlsx → by attachment type\nhas:attachment → anything with a file on it\n-from:newsletter": "bonjour monde → les deux mots (objet, de, à)\n\"bonjour monde\" → expression exacte\n+bonjour -monde → exiger / exclure un mot\nfrom:alice  to:bob  subject:\"rapport hebdo\"\nbody:mot → cherche aussi dans le texte (plus lent)\nis:starred → tous les messages suivis, tous dossiers (en direct)\nfiletype:pdf  filetype:xlsx → par type de pièce jointe\nhas:attachment → tout ce qui a un fichier joint\n-from:newsletter",
     "Reorder accounts": "Réorganiser les comptes",
     "Move up": "Monter",
     "Move down": "Descendre",
@@ -1619,11 +1619,99 @@
     "Account name as a tag": "Nom du compte en étiquette",
     "How clearly each row shows which mail account it belongs to, in the account's own colour (Settings › Mail accounts). With a side bar, unread mail is shown by bold text alone.": "Rend plus visible le compte de messagerie de chaque ligne, dans la couleur du compte (Paramètres › Comptes de messagerie). Avec une barre latérale, les messages non lus sont signalés uniquement par le texte en gras.",
     "Unread first": "Non lus en premier",
-    "Lists unread mail at the top, then everything already read, each in date order. A message you open stays where it is until the list is opened again. Not applied to search results. Also on the button above the message list.": "Affiche les messages non lus en haut, puis tous ceux déjà lus, chacun par ordre de date. Un message que vous ouvrez reste à sa place jusqu'à la prochaine ouverture de la liste. Ne s'applique pas aux résultats de recherche. Également accessible par le bouton au-dessus de la liste des messages.",
+    "Lists unread mail at the top, then everything already read, each in date order. A message you open stays where it is until you close it or open another. Not applied to search results. Also on the button above the message list.": "Affiche les messages non lus en haut, puis tous ceux déjà lus, chacun par ordre de date. Un message que vous ouvrez reste à sa place jusqu'à ce que vous le fermiez ou en ouvriez un autre. Ne s'applique pas aux résultats de recherche. Également accessible par le bouton au-dessus de la liste des messages.",
     "Unread messages": "Non lus",
-    "Read messages": "Lus"
+    "Read messages": "Lus",
+    "Restore": "Restaurer",
+    "Timed out": "Délai dépassé",
+    "Could not read that file": "Impossible de lire ce fichier",
+    "Could not load the QR code generator": "Impossible de charger le générateur de QR code",
+    "Only this account's owner can do that": "Seul le propriétaire de ce compte peut faire cela",
+    "An app password needs at least one scope": "Un mot de passe d'application nécessite au moins une autorisation",
+    "No such app password": "Ce mot de passe d'application n'existe pas",
+    "No such calendar source": "Cette source d'agenda n'existe pas",
+    "A CalDAV source needs a server address": "Une source CalDAV nécessite une adresse de serveur",
+    "This source type needs a mail account to sign in with": "Ce type de source nécessite un compte de messagerie pour se connecter",
+    "No such calendar": "Cet agenda n'existe pas",
+    "An event needs a start time": "Un événement nécessite une heure de début",
+    "That event could not be read back": "Impossible de relire cet événement",
+    "No such event": "Cet événement n'existe pas",
+    "No such contact source": "Cette source de contacts n'existe pas",
+    "A CardDAV source needs a server address": "Une source CardDAV nécessite une adresse de serveur",
+    "No such published collection": "Cette collection publiée n'existe pas",
+    "A published collection needs at least one source": "Une collection publiée nécessite au moins une source",
+    "A folder needs a name": "Un dossier doit avoir un nom",
+    "Pick 1, 2, 3, 5 or 7 days": "Choisissez 1, 2, 3, 5 ou 7 jours",
+    "That reminder is gone": "Ce rappel n'existe plus",
+    "Font family name required": "Le nom de la famille de polices est obligatoire",
+    "Unsupported font file type — use .ttf, .otf, .woff, or .woff2": "Type de fichier de police non pris en charge — utilisez .ttf, .otf, .woff ou .woff2",
+    "Invalid font style": "Style de police non valide",
+    "Font family not found": "Famille de polices introuvable",
+    "Family name does not match the existing font family": "Le nom ne correspond pas à la famille de polices existante",
+    "Font file is too large (5MB max)": "Le fichier de police est trop volumineux (5 Mo max.)",
+    "No font file uploaded": "Aucun fichier de police envoyé",
+    "Admin only": "Réservé aux administrateurs",
+    "Start the setup again": "Recommencez la configuration",
+    "That password is not right": "Ce mot de passe est incorrect",
+    "Two-factor authentication is not on": "L'authentification à deux facteurs n'est pas activée",
+    "Not a shared account you have access to": "Ce n'est pas un compte partagé auquel vous avez accès",
+    "No dictionaries available": "Aucun dictionnaire disponible",
+    "No such contact": "Ce contact n'existe pas",
+    "Not an Exchange account": "Ce n'est pas un compte Exchange",
+    "Not a Microsoft account": "Ce n'est pas un compte Microsoft",
+    "That contact could not be read back — sync it again first.": "Impossible de relire ce contact — synchronisez-le d'abord à nouveau.",
+    "No such address book": "Ce carnet d'adresses n'existe pas",
+    "That is not a colour": "Ce n'est pas une couleur",
+    "That is not an e-mail address": "Ce n'est pas une adresse e-mail",
+    "Invalid e-mail address": "Adresse e-mail non valide",
+    "A valid month, day and name are required": "Un mois, un jour et un nom valides sont obligatoires",
+    "Not found": "Introuvable",
+    "Pick a date": "Choisissez une date",
+    "That folder cannot be archived from": "Impossible d'archiver depuis ce dossier",
+    "No such account": "Ce compte n'existe pas",
+    "Nothing to clear": "Rien à effacer",
+    "This message is no longer on the server — it was moved, deleted, or already answered.": "Ce message n'est plus sur le serveur — il a été déplacé, supprimé ou a déjà reçu une réponse.",
+    "This message offers no way to unsubscribe": "Ce message ne propose aucun moyen de se désabonner",
+    "Unsubscribe address refused": "Adresse de désabonnement refusée",
+    "This message is not a meeting invitation that can be answered": "Ce message n'est pas une invitation à laquelle on peut répondre",
+    "This message did not ask for a read receipt": "Ce message n'a pas demandé d'accusé de lecture",
+    "That attachment is not a Word 97-2003 document": "Cette pièce jointe n'est pas un document Word 97-2003",
+    "This server cannot read .doc files yet — it needs npm install": "Ce serveur ne peut pas encore lire les fichiers .doc — il faut exécuter npm install",
+    "This .doc file could not be read": "Impossible de lire ce fichier .doc",
+    "That message has no attachments": "Ce message n'a pas de pièces jointes",
+    "No messages given": "Aucun message indiqué",
+    "These messages are already there": "Ces messages s'y trouvent déjà",
+    "These messages are already snoozed": "Ces messages sont déjà reportés",
+    "That snoozed message is no longer there": "Ce message reporté n'existe plus",
+    "The owner of that mailbox no longer exists": "Le propriétaire de cette boîte n'existe plus",
+    "The JMAP server address is empty": "L'adresse du serveur JMAP est vide",
+    "Too many redirects from the JMAP server": "Trop de redirections de la part du serveur JMAP",
+    "This JMAP server offers no mail account for these credentials.": "Ce serveur JMAP ne propose aucun compte de messagerie pour ces identifiants.",
+    "This message no longer exists on the server.": "Ce message n'existe plus sur le serveur.",
+    "No recipients": "Aucun destinataire",
+    "This JMAP account has no sending identity on the server.": "Ce compte JMAP n'a aucune identité d'envoi sur le serveur.",
+    "This account has no Drafts folder to stage the message in.": "Ce compte n'a pas de dossier Brouillons pour préparer le message.",
+    "This JMAP server does not offer sending (urn:ietf:params:jmap:submission) for this account.": "Ce serveur JMAP ne propose pas l'envoi (urn:ietf:params:jmap:submission) pour ce compte.",
+    "Microsoft Graph did not return an Inbox for this mailbox.": "Microsoft Graph n'a renvoyé aucune boîte de réception pour cette boîte aux lettres.",
+    "This sign-in link has expired or was already used. Start again from Hmelj.": "Ce lien de connexion a expiré ou a déjà été utilisé. Recommencez depuis Hmelj.",
+    "This sign-in was already completed.": "Cette connexion est déjà terminée.",
+    "A repeating event needs a start date to state its rule from.": "Un événement récurrent nécessite une date de début à partir de laquelle appliquer sa règle.",
+    "That is more than a year away": "C'est dans plus d'un an",
+    "The message body must be text": "Le corps du message doit être du texte",
+    "Attachments must be a list": "Les pièces jointes doivent être une liste",
+    "An attachment has no usable content": "Une pièce jointe n'a pas de contenu utilisable",
+    "That is not a valid secret": "Ce n'est pas une clé secrète valide",
+    "Those attachments are too large to bundle into one download": "Ces pièces jointes sont trop volumineuses pour un seul téléchargement"
   },
   "prefixes": [
+    [
+      "Snoozed the message, but the calendar reminder could not be created: ",
+      "Message reporté, mais le rappel d'agenda n'a pas pu être créé : "
+    ],
+    [
+      "The mail server refused to send this message: ",
+      "Le serveur de messagerie a refusé d'envoyer ce message : "
+    ],
     [
       "This Hmelj only allows mail accounts on: ",
       "Ce Hmelj n'autorise que les comptes de messagerie sur : "
@@ -1721,6 +1809,10 @@
       "Échec du marquage comme lu : "
     ],
     [
+      "Read receipt sent to ",
+      "Accusé de lecture envoyé à "
+    ],
+    [
       "Could not schedule: ",
       "Impossible de planifier : "
     ],
@@ -1735,6 +1827,10 @@
     [
       "Could not cancel: ",
       "Impossible d'annuler : "
+    ],
+    [
+      "Unsubscribed from ",
+      "Désabonnement effectué : "
     ],
     [
       "Could not start: ",
@@ -1775,6 +1871,10 @@
     [
       "Action failed: ",
       "Échec de l'action : "
+    ],
+    [
+      "Could not sync ",
+      "Synchronisation impossible : "
     ],
     [
       "Empty failed: ",
@@ -1921,6 +2021,90 @@
     [
       "^The contact group \"(.*)\" has nobody in it$",
       "Le groupe de contacts « $1 » ne contient personne"
+    ],
+    [
+      "^No Hmelj user named \"(.*)\"$",
+      "Aucun utilisateur Hmelj nommé « $1 »"
+    ],
+    [
+      "^You signed in as (\\S+), but this account is (\\S+)\\.$",
+      "Vous vous êtes connecté en tant que $1, mais ce compte est $2."
+    ],
+    [
+      "^This sign-in replaces an IMAP password, but (.*) is not an IMAP account\\.$",
+      "Cette connexion remplace un mot de passe IMAP, mais $1 n'est pas un compte IMAP."
+    ],
+    [
+      "^The sender's server answered (\\d+)$",
+      "Le serveur de l'expéditeur a répondu $1"
+    ],
+    [
+      "^This Hmelj server has no OAuth client configured for (.*)\\. An admin needs to set it up under Settings → Admin → OAuth providers first\\.$",
+      "Aucun client OAuth n'est configuré pour $1 sur ce serveur Hmelj. Un administrateur doit d'abord le configurer dans Paramètres → Administration → Fournisseurs OAuth."
+    ],
+    [
+      "^The mail server rejected these credentials \\((.*)\\)\\. Check the username and password — an app password works too\\.$",
+      "Le serveur de messagerie a refusé ces identifiants ($1). Vérifiez le nom d'utilisateur et le mot de passe — un mot de passe d'application fonctionne aussi."
+    ],
+    [
+      "^The JMAP server did not answer within (\\d+)s$",
+      "Le serveur JMAP n'a pas répondu en $1 s"
+    ],
+    [
+      "^The JMAP server redirects to a host this Hmelj does not allow \\((.*)\\)\\. Allowed: (.*)$",
+      "Le serveur JMAP redirige vers un hôte que ce Hmelj n'autorise pas ($1). Autorisés : $2"
+    ],
+    [
+      "^The JMAP server sends requests to a host this Hmelj does not allow \\((.*)\\)\\. Allowed: (.*)$",
+      "Le serveur JMAP envoie les requêtes vers un hôte que ce Hmelj n'autorise pas ($1). Autorisés : $2"
+    ],
+    [
+      "^The message is larger than this server accepts \\((.*) MB\\)$",
+      "Le message dépasse la taille acceptée par ce serveur ($1 Mo)"
+    ],
+    [
+      "^Too many files for one archive \\((\\d+)\\)$",
+      "Trop de fichiers pour une seule archive ($1)"
+    ],
+    [
+      "^Microsoft Graph timed out after (\\d+)s \\((.*)\\)$",
+      "Microsoft Graph n'a pas répondu après $1 s ($2)"
+    ],
+    [
+      "^Exchange request timed out after (\\d+)s \\((.*)\\)$",
+      "Exchange n'a pas répondu après $1 s ($2)"
+    ],
+    [
+      "^Archived (\\d+) message\\(s\\) older than (\\d+) days$",
+      "$1 message(s) de plus de $2 jours archivé(s)"
+    ],
+    [
+      "^Calendar sync failed for (.*)$",
+      "Échec de la synchronisation de l'agenda : $1"
+    ],
+    [
+      "^Contact sync failed for (.*)$",
+      "Échec de la synchronisation des contacts : $1"
+    ],
+    [
+      "^Contact sync: (\\d+) added, (\\d+) updated, (\\d+) removed$",
+      "Synchronisation des contacts : $1 ajouté(s), $2 mis à jour, $3 supprimé(s)"
+    ],
+    [
+      "^Could not send \"(.*)\"$",
+      "Impossible d'envoyer « $1 »"
+    ],
+    [
+      "^Scheduled message \"(.*)\" could not be sent$",
+      "Le message planifié « $1 » n'a pas pu être envoyé"
+    ],
+    [
+      "^Filters could not run on (.*)$",
+      "Impossible d'exécuter les filtres sur $1"
+    ],
+    [
+      "^Out-of-office reply to (.*) failed$",
+      "Échec de la réponse d'absence à $1"
     ]
   ]
 }

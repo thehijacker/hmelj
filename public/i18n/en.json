@@ -729,7 +729,7 @@
     "Add to dictionary": "Add to dictionary",
     "Also show (and count) messages hidden by the notification scheduler": "Also show (and count) messages hidden by the notification scheduler",
     "Search mail (subject, from, to)": "Search mail (subject, from, to)",
-    "hello world → both words (subject, from, to)\n\"hello world\" → exact phrase\n+hello -world → require / exclude a word\nfrom:alice  to:bob  subject:\"weekly report\"\nbody:word → also search message text (slower)\nis:starred → every starred message, all folders (live)\n-from:newsletter": "hello world → both words (subject, from, to)\n\"hello world\" → exact phrase\n+hello -world → require / exclude a word\nfrom:alice  to:bob  subject:\"weekly report\"\nbody:word → also search message text (slower)\nis:starred → every starred message, all folders (live)\n-from:newsletter",
+    "hello world → both words (subject, from, to)\n\"hello world\" → exact phrase\n+hello -world → require / exclude a word\nfrom:alice  to:bob  subject:\"weekly report\"\nbody:word → also search message text (slower)\nis:starred → every starred message, all folders (live)\nfiletype:pdf  filetype:xlsx → by attachment type\nhas:attachment → anything with a file on it\n-from:newsletter": "hello world → both words (subject, from, to)\n\"hello world\" → exact phrase\n+hello -world → require / exclude a word\nfrom:alice  to:bob  subject:\"weekly report\"\nbody:word → also search message text (slower)\nis:starred → every starred message, all folders (live)\nfiletype:pdf  filetype:xlsx → by attachment type\nhas:attachment → anything with a file on it\n-from:newsletter",
     "Reorder accounts": "Reorder accounts",
     "Move up": "Move up",
     "Move down": "Move down",
@@ -1619,11 +1619,99 @@
     "Account name as a tag": "Account name as a tag",
     "How clearly each row shows which mail account it belongs to, in the account's own colour (Settings › Mail accounts). With a side bar, unread mail is shown by bold text alone.": "How clearly each row shows which mail account it belongs to, in the account's own colour (Settings › Mail accounts). With a side bar, unread mail is shown by bold text alone.",
     "Unread first": "Unread first",
-    "Lists unread mail at the top, then everything already read, each in date order. A message you open stays where it is until the list is opened again. Not applied to search results. Also on the button above the message list.": "Lists unread mail at the top, then everything already read, each in date order. A message you open stays where it is until the list is opened again. Not applied to search results. Also on the button above the message list.",
+    "Lists unread mail at the top, then everything already read, each in date order. A message you open stays where it is until you close it or open another. Not applied to search results. Also on the button above the message list.": "Lists unread mail at the top, then everything already read, each in date order. A message you open stays where it is until you close it or open another. Not applied to search results. Also on the button above the message list.",
     "Unread messages": "Unread messages",
-    "Read messages": "Read messages"
+    "Read messages": "Read messages",
+    "Restore": "Restore",
+    "Timed out": "Timed out",
+    "Could not read that file": "Could not read that file",
+    "Could not load the QR code generator": "Could not load the QR code generator",
+    "Only this account's owner can do that": "Only this account's owner can do that",
+    "An app password needs at least one scope": "An app password needs at least one scope",
+    "No such app password": "No such app password",
+    "No such calendar source": "No such calendar source",
+    "A CalDAV source needs a server address": "A CalDAV source needs a server address",
+    "This source type needs a mail account to sign in with": "This source type needs a mail account to sign in with",
+    "No such calendar": "No such calendar",
+    "An event needs a start time": "An event needs a start time",
+    "That event could not be read back": "That event could not be read back",
+    "No such event": "No such event",
+    "No such contact source": "No such contact source",
+    "A CardDAV source needs a server address": "A CardDAV source needs a server address",
+    "No such published collection": "No such published collection",
+    "A published collection needs at least one source": "A published collection needs at least one source",
+    "A folder needs a name": "A folder needs a name",
+    "Pick 1, 2, 3, 5 or 7 days": "Pick 1, 2, 3, 5 or 7 days",
+    "That reminder is gone": "That reminder is gone",
+    "Font family name required": "Font family name required",
+    "Unsupported font file type — use .ttf, .otf, .woff, or .woff2": "Unsupported font file type — use .ttf, .otf, .woff, or .woff2",
+    "Invalid font style": "Invalid font style",
+    "Font family not found": "Font family not found",
+    "Family name does not match the existing font family": "Family name does not match the existing font family",
+    "Font file is too large (5MB max)": "Font file is too large (5MB max)",
+    "No font file uploaded": "No font file uploaded",
+    "Admin only": "Admin only",
+    "Start the setup again": "Start the setup again",
+    "That password is not right": "That password is not right",
+    "Two-factor authentication is not on": "Two-factor authentication is not on",
+    "Not a shared account you have access to": "Not a shared account you have access to",
+    "No dictionaries available": "No dictionaries available",
+    "No such contact": "No such contact",
+    "Not an Exchange account": "Not an Exchange account",
+    "Not a Microsoft account": "Not a Microsoft account",
+    "That contact could not be read back — sync it again first.": "That contact could not be read back — sync it again first.",
+    "No such address book": "No such address book",
+    "That is not a colour": "That is not a colour",
+    "That is not an e-mail address": "That is not an e-mail address",
+    "Invalid e-mail address": "Invalid e-mail address",
+    "A valid month, day and name are required": "A valid month, day and name are required",
+    "Not found": "Not found",
+    "Pick a date": "Pick a date",
+    "That folder cannot be archived from": "That folder cannot be archived from",
+    "No such account": "No such account",
+    "Nothing to clear": "Nothing to clear",
+    "This message is no longer on the server — it was moved, deleted, or already answered.": "This message is no longer on the server — it was moved, deleted, or already answered.",
+    "This message offers no way to unsubscribe": "This message offers no way to unsubscribe",
+    "Unsubscribe address refused": "Unsubscribe address refused",
+    "This message is not a meeting invitation that can be answered": "This message is not a meeting invitation that can be answered",
+    "This message did not ask for a read receipt": "This message did not ask for a read receipt",
+    "That attachment is not a Word 97-2003 document": "That attachment is not a Word 97-2003 document",
+    "This server cannot read .doc files yet — it needs npm install": "This server cannot read .doc files yet — it needs npm install",
+    "This .doc file could not be read": "This .doc file could not be read",
+    "That message has no attachments": "That message has no attachments",
+    "No messages given": "No messages given",
+    "These messages are already there": "These messages are already there",
+    "These messages are already snoozed": "These messages are already snoozed",
+    "That snoozed message is no longer there": "That snoozed message is no longer there",
+    "The owner of that mailbox no longer exists": "The owner of that mailbox no longer exists",
+    "The JMAP server address is empty": "The JMAP server address is empty",
+    "Too many redirects from the JMAP server": "Too many redirects from the JMAP server",
+    "This JMAP server offers no mail account for these credentials.": "This JMAP server offers no mail account for these credentials.",
+    "This message no longer exists on the server.": "This message no longer exists on the server.",
+    "No recipients": "No recipients",
+    "This JMAP account has no sending identity on the server.": "This JMAP account has no sending identity on the server.",
+    "This account has no Drafts folder to stage the message in.": "This account has no Drafts folder to stage the message in.",
+    "This JMAP server does not offer sending (urn:ietf:params:jmap:submission) for this account.": "This JMAP server does not offer sending (urn:ietf:params:jmap:submission) for this account.",
+    "Microsoft Graph did not return an Inbox for this mailbox.": "Microsoft Graph did not return an Inbox for this mailbox.",
+    "This sign-in link has expired or was already used. Start again from Hmelj.": "This sign-in link has expired or was already used. Start again from Hmelj.",
+    "This sign-in was already completed.": "This sign-in was already completed.",
+    "A repeating event needs a start date to state its rule from.": "A repeating event needs a start date to state its rule from.",
+    "That is more than a year away": "That is more than a year away",
+    "The message body must be text": "The message body must be text",
+    "Attachments must be a list": "Attachments must be a list",
+    "An attachment has no usable content": "An attachment has no usable content",
+    "That is not a valid secret": "That is not a valid secret",
+    "Those attachments are too large to bundle into one download": "Those attachments are too large to bundle into one download"
   },
   "prefixes": [
+    [
+      "Snoozed the message, but the calendar reminder could not be created: ",
+      "Snoozed the message, but the calendar reminder could not be created: "
+    ],
+    [
+      "The mail server refused to send this message: ",
+      "The mail server refused to send this message: "
+    ],
     [
       "This Hmelj only allows mail accounts on: ",
       "This Hmelj only allows mail accounts on: "
@@ -1721,6 +1809,10 @@
       "Mark as read failed: "
     ],
     [
+      "Read receipt sent to ",
+      "Read receipt sent to "
+    ],
+    [
       "Could not schedule: ",
       "Could not schedule: "
     ],
@@ -1735,6 +1827,10 @@
     [
       "Could not cancel: ",
       "Could not cancel: "
+    ],
+    [
+      "Unsubscribed from ",
+      "Unsubscribed from "
     ],
     [
       "Could not start: ",
@@ -1775,6 +1871,10 @@
     [
       "Action failed: ",
       "Action failed: "
+    ],
+    [
+      "Could not sync ",
+      "Could not sync "
     ],
     [
       "Empty failed: ",
@@ -1921,6 +2021,90 @@
     [
       "^The contact group \"(.*)\" has nobody in it$",
       "The contact group \"$1\" has nobody in it"
+    ],
+    [
+      "^No Hmelj user named \"(.*)\"$",
+      "No Hmelj user named \"$1\""
+    ],
+    [
+      "^You signed in as (\\S+), but this account is (\\S+)\\.$",
+      "You signed in as $1, but this account is $2."
+    ],
+    [
+      "^This sign-in replaces an IMAP password, but (.*) is not an IMAP account\\.$",
+      "This sign-in replaces an IMAP password, but $1 is not an IMAP account."
+    ],
+    [
+      "^The sender's server answered (\\d+)$",
+      "The sender's server answered $1"
+    ],
+    [
+      "^This Hmelj server has no OAuth client configured for (.*)\\. An admin needs to set it up under Settings → Admin → OAuth providers first\\.$",
+      "This Hmelj server has no OAuth client configured for $1. An admin needs to set it up under Settings → Admin → OAuth providers first."
+    ],
+    [
+      "^The mail server rejected these credentials \\((.*)\\)\\. Check the username and password — an app password works too\\.$",
+      "The mail server rejected these credentials ($1). Check the username and password — an app password works too."
+    ],
+    [
+      "^The JMAP server did not answer within (\\d+)s$",
+      "The JMAP server did not answer within $1s"
+    ],
+    [
+      "^The JMAP server redirects to a host this Hmelj does not allow \\((.*)\\)\\. Allowed: (.*)$",
+      "The JMAP server redirects to a host this Hmelj does not allow ($1). Allowed: $2"
+    ],
+    [
+      "^The JMAP server sends requests to a host this Hmelj does not allow \\((.*)\\)\\. Allowed: (.*)$",
+      "The JMAP server sends requests to a host this Hmelj does not allow ($1). Allowed: $2"
+    ],
+    [
+      "^The message is larger than this server accepts \\((.*) MB\\)$",
+      "The message is larger than this server accepts ($1 MB)"
+    ],
+    [
+      "^Too many files for one archive \\((\\d+)\\)$",
+      "Too many files for one archive ($1)"
+    ],
+    [
+      "^Microsoft Graph timed out after (\\d+)s \\((.*)\\)$",
+      "Microsoft Graph timed out after $1s ($2)"
+    ],
+    [
+      "^Exchange request timed out after (\\d+)s \\((.*)\\)$",
+      "Exchange request timed out after $1s ($2)"
+    ],
+    [
+      "^Archived (\\d+) message\\(s\\) older than (\\d+) days$",
+      "Archived $1 message(s) older than $2 days"
+    ],
+    [
+      "^Calendar sync failed for (.*)$",
+      "Calendar sync failed for $1"
+    ],
+    [
+      "^Contact sync failed for (.*)$",
+      "Contact sync failed for $1"
+    ],
+    [
+      "^Contact sync: (\\d+) added, (\\d+) updated, (\\d+) removed$",
+      "Contact sync: $1 added, $2 updated, $3 removed"
+    ],
+    [
+      "^Could not send \"(.*)\"$",
+      "Could not send \"$1\""
+    ],
+    [
+      "^Scheduled message \"(.*)\" could not be sent$",
+      "Scheduled message \"$1\" could not be sent"
+    ],
+    [
+      "^Filters could not run on (.*)$",
+      "Filters could not run on $1"
+    ],
+    [
+      "^Out-of-office reply to (.*) failed$",
+      "Out-of-office reply to $1 failed"
     ]
   ]
 }

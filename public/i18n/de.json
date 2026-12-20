@@ -729,7 +729,7 @@
     "Add to dictionary": "Zum Wörterbuch hinzufügen",
     "Also show (and count) messages hidden by the notification scheduler": "Auch Nachrichten anzeigen (und zählen), die vom Benachrichtigungs-Zeitplaner ausgeblendet werden",
     "Search mail (subject, from, to)": "E-Mails durchsuchen (Betreff, Von, An)",
-    "hello world → both words (subject, from, to)\n\"hello world\" → exact phrase\n+hello -world → require / exclude a word\nfrom:alice  to:bob  subject:\"weekly report\"\nbody:word → also search message text (slower)\nis:starred → every starred message, all folders (live)\n-from:newsletter": "hallo welt → beide Wörter (Betreff, Von, An)\n\"hallo welt\" → exakte Wortfolge\n+hallo -welt → Wort verlangen / ausschließen\nfrom:alice  to:bob  subject:\"weekly report\"\nbody:wort → auch Nachrichtentext durchsuchen (langsamer)\nis:starred → alle Nachrichten mit Stern, alle Ordner (live)\n-from:newsletter",
+    "hello world → both words (subject, from, to)\n\"hello world\" → exact phrase\n+hello -world → require / exclude a word\nfrom:alice  to:bob  subject:\"weekly report\"\nbody:word → also search message text (slower)\nis:starred → every starred message, all folders (live)\nfiletype:pdf  filetype:xlsx → by attachment type\nhas:attachment → anything with a file on it\n-from:newsletter": "hallo welt → beide Wörter (Betreff, Von, An)\n\"hallo welt\" → exakte Wortfolge\n+hallo -welt → Wort verlangen / ausschließen\nfrom:alice  to:bob  subject:\"weekly report\"\nbody:wort → auch Nachrichtentext durchsuchen (langsamer)\nis:starred → alle Nachrichten mit Stern, alle Ordner (live)\nfiletype:pdf  filetype:xlsx → nach Anhangstyp\nhas:attachment → alles mit einer angehängten Datei\n-from:newsletter",
     "Reorder accounts": "Konten neu anordnen",
     "Move up": "Nach oben",
     "Move down": "Nach unten",
@@ -1621,9 +1621,97 @@
     "Unread first": "Ungelesene zuerst",
     "Unread messages": "Ungelesen",
     "Read messages": "Gelesen",
-    "Lists unread mail at the top, then everything already read, each in date order. A message you open stays where it is until the list is opened again. Not applied to search results. Also on the button above the message list.": "Zeigt ungelesene Nachrichten oben, darunter alle bereits gelesenen, jeweils nach Datum. Eine geöffnete Nachricht bleibt an ihrem Platz, bis die Liste erneut geöffnet wird. Gilt nicht für Suchergebnisse. Auch über die Schaltfläche über der Nachrichtenliste."
+    "Lists unread mail at the top, then everything already read, each in date order. A message you open stays where it is until you close it or open another. Not applied to search results. Also on the button above the message list.": "Zeigt ungelesene Nachrichten oben, darunter alle bereits gelesenen, jeweils nach Datum. Eine geöffnete Nachricht bleibt an ihrem Platz, bis du sie schließt oder eine andere öffnest. Gilt nicht für Suchergebnisse. Auch über die Schaltfläche über der Nachrichtenliste.",
+    "Restore": "Wiederherstellen",
+    "Timed out": "Zeitüberschreitung",
+    "Could not read that file": "Die Datei konnte nicht gelesen werden",
+    "Could not load the QR code generator": "Der QR-Code-Generator konnte nicht geladen werden",
+    "Only this account's owner can do that": "Das kann nur der Besitzer dieses Kontos",
+    "An app password needs at least one scope": "Ein App-Passwort braucht mindestens eine Berechtigung",
+    "No such app password": "Dieses App-Passwort gibt es nicht",
+    "No such calendar source": "Diese Kalenderquelle gibt es nicht",
+    "A CalDAV source needs a server address": "Eine CalDAV-Quelle braucht eine Serveradresse",
+    "This source type needs a mail account to sign in with": "Dieser Quellentyp braucht ein Mail-Konto für die Anmeldung",
+    "No such calendar": "Diesen Kalender gibt es nicht",
+    "An event needs a start time": "Ein Termin braucht eine Startzeit",
+    "That event could not be read back": "Der Termin konnte nicht erneut gelesen werden",
+    "No such event": "Diesen Termin gibt es nicht",
+    "No such contact source": "Diese Kontaktquelle gibt es nicht",
+    "A CardDAV source needs a server address": "Eine CardDAV-Quelle braucht eine Serveradresse",
+    "No such published collection": "Diese veröffentlichte Sammlung gibt es nicht",
+    "A published collection needs at least one source": "Eine veröffentlichte Sammlung braucht mindestens eine Quelle",
+    "A folder needs a name": "Ein Ordner braucht einen Namen",
+    "Pick 1, 2, 3, 5 or 7 days": "Wähle 1, 2, 3, 5 oder 7 Tage",
+    "That reminder is gone": "Diese Erinnerung gibt es nicht mehr",
+    "Font family name required": "Name der Schriftfamilie erforderlich",
+    "Unsupported font file type — use .ttf, .otf, .woff, or .woff2": "Nicht unterstützter Schriftdateityp – verwende .ttf, .otf, .woff oder .woff2",
+    "Invalid font style": "Ungültiger Schriftstil",
+    "Font family not found": "Schriftfamilie nicht gefunden",
+    "Family name does not match the existing font family": "Der Familienname passt nicht zur vorhandenen Schriftfamilie",
+    "Font file is too large (5MB max)": "Die Schriftdatei ist zu groß (max. 5 MB)",
+    "No font file uploaded": "Keine Schriftdatei hochgeladen",
+    "Admin only": "Nur für Admins",
+    "Start the setup again": "Beginne die Einrichtung von vorn",
+    "That password is not right": "Das Passwort ist nicht richtig",
+    "Two-factor authentication is not on": "Die Zwei-Faktor-Authentifizierung ist nicht aktiviert",
+    "Not a shared account you have access to": "Kein geteiltes Konto, auf das du Zugriff hast",
+    "No dictionaries available": "Keine Wörterbücher verfügbar",
+    "No such contact": "Diesen Kontakt gibt es nicht",
+    "Not an Exchange account": "Kein Exchange-Konto",
+    "Not a Microsoft account": "Kein Microsoft-Konto",
+    "That contact could not be read back — sync it again first.": "Der Kontakt konnte nicht erneut gelesen werden – synchronisiere ihn zuerst noch einmal.",
+    "No such address book": "Dieses Adressbuch gibt es nicht",
+    "That is not a colour": "Das ist keine Farbe",
+    "That is not an e-mail address": "Das ist keine E-Mail-Adresse",
+    "Invalid e-mail address": "Ungültige E-Mail-Adresse",
+    "A valid month, day and name are required": "Gültiger Monat, Tag und Name sind erforderlich",
+    "Not found": "Nicht gefunden",
+    "Pick a date": "Wähle ein Datum",
+    "That folder cannot be archived from": "Aus diesem Ordner kann nicht archiviert werden",
+    "No such account": "Dieses Konto gibt es nicht",
+    "Nothing to clear": "Nichts zu löschen",
+    "This message is no longer on the server — it was moved, deleted, or already answered.": "Diese Nachricht ist nicht mehr auf dem Server – sie wurde verschoben, gelöscht oder bereits beantwortet.",
+    "This message offers no way to unsubscribe": "Diese Nachricht bietet keine Möglichkeit zum Abbestellen",
+    "Unsubscribe address refused": "Abbestell-Adresse abgelehnt",
+    "This message is not a meeting invitation that can be answered": "Diese Nachricht ist keine Besprechungseinladung, die beantwortet werden kann",
+    "This message did not ask for a read receipt": "Diese Nachricht hat keine Lesebestätigung angefordert",
+    "That attachment is not a Word 97-2003 document": "Dieser Anhang ist kein Word-97-2003-Dokument",
+    "This server cannot read .doc files yet — it needs npm install": "Dieser Server kann noch keine .doc-Dateien lesen – er braucht npm install",
+    "This .doc file could not be read": "Diese .doc-Datei konnte nicht gelesen werden",
+    "That message has no attachments": "Diese Nachricht hat keine Anhänge",
+    "No messages given": "Keine Nachrichten angegeben",
+    "These messages are already there": "Diese Nachrichten sind bereits dort",
+    "These messages are already snoozed": "Diese Nachrichten sind bereits zurückgestellt",
+    "That snoozed message is no longer there": "Diese zurückgestellte Nachricht gibt es nicht mehr",
+    "The owner of that mailbox no longer exists": "Den Besitzer dieses Postfachs gibt es nicht mehr",
+    "The JMAP server address is empty": "Die Adresse des JMAP-Servers ist leer",
+    "Too many redirects from the JMAP server": "Zu viele Weiterleitungen vom JMAP-Server",
+    "This JMAP server offers no mail account for these credentials.": "Dieser JMAP-Server bietet für diese Anmeldedaten kein Mail-Konto.",
+    "This message no longer exists on the server.": "Diese Nachricht gibt es auf dem Server nicht mehr.",
+    "No recipients": "Keine Empfänger",
+    "This JMAP account has no sending identity on the server.": "Dieses JMAP-Konto hat auf dem Server keine Absenderidentität.",
+    "This account has no Drafts folder to stage the message in.": "Dieses Konto hat keinen Entwürfe-Ordner, in dem die Nachricht vorbereitet werden kann.",
+    "This JMAP server does not offer sending (urn:ietf:params:jmap:submission) for this account.": "Dieser JMAP-Server bietet für dieses Konto keinen Versand an (urn:ietf:params:jmap:submission).",
+    "Microsoft Graph did not return an Inbox for this mailbox.": "Microsoft Graph hat für dieses Postfach keinen Posteingang geliefert.",
+    "This sign-in link has expired or was already used. Start again from Hmelj.": "Dieser Anmeldelink ist abgelaufen oder wurde bereits verwendet. Beginne in Hmelj von vorn.",
+    "This sign-in was already completed.": "Diese Anmeldung wurde bereits abgeschlossen.",
+    "A repeating event needs a start date to state its rule from.": "Ein Serientermin braucht ein Startdatum, ab dem die Regel gilt.",
+    "That is more than a year away": "Das ist mehr als ein Jahr entfernt",
+    "The message body must be text": "Der Nachrichtentext muss Text sein",
+    "Attachments must be a list": "Anhänge müssen eine Liste sein",
+    "An attachment has no usable content": "Ein Anhang hat keinen verwendbaren Inhalt",
+    "That is not a valid secret": "Das ist kein gültiger Schlüssel",
+    "Those attachments are too large to bundle into one download": "Diese Anhänge sind zu groß für einen gemeinsamen Download"
   },
   "prefixes": [
+    [
+      "Snoozed the message, but the calendar reminder could not be created: ",
+      "Nachricht zurückgestellt, aber die Kalendererinnerung konnte nicht erstellt werden: "
+    ],
+    [
+      "The mail server refused to send this message: ",
+      "Der Mailserver hat den Versand dieser Nachricht abgelehnt: "
+    ],
     [
       "This Hmelj only allows mail accounts on: ",
       "Dieses Hmelj erlaubt nur Mail-Konten bei: "
@@ -1721,6 +1809,10 @@
       "Als gelesen markieren fehlgeschlagen: "
     ],
     [
+      "Read receipt sent to ",
+      "Lesebestätigung gesendet an "
+    ],
+    [
       "Could not schedule: ",
       "Senden konnte nicht geplant werden: "
     ],
@@ -1735,6 +1827,10 @@
     [
       "Could not cancel: ",
       "Abbrechen fehlgeschlagen: "
+    ],
+    [
+      "Unsubscribed from ",
+      "Abbestellt: "
     ],
     [
       "Could not start: ",
@@ -1775,6 +1871,10 @@
     [
       "Action failed: ",
       "Aktion fehlgeschlagen: "
+    ],
+    [
+      "Could not sync ",
+      "Synchronisierung fehlgeschlagen: "
     ],
     [
       "Empty failed: ",
@@ -1921,6 +2021,90 @@
     [
       "^The contact group \"(.*)\" has nobody in it$",
       "Die Kontaktgruppe „$1“ ist leer"
+    ],
+    [
+      "^No Hmelj user named \"(.*)\"$",
+      "Es gibt keinen Hmelj-Benutzer namens „$1“"
+    ],
+    [
+      "^You signed in as (\\S+), but this account is (\\S+)\\.$",
+      "Du hast dich als $1 angemeldet, aber dieses Konto ist $2."
+    ],
+    [
+      "^This sign-in replaces an IMAP password, but (.*) is not an IMAP account\\.$",
+      "Diese Anmeldung ersetzt ein IMAP-Passwort, aber $1 ist kein IMAP-Konto."
+    ],
+    [
+      "^The sender's server answered (\\d+)$",
+      "Der Server des Absenders antwortete mit $1"
+    ],
+    [
+      "^This Hmelj server has no OAuth client configured for (.*)\\. An admin needs to set it up under Settings → Admin → OAuth providers first\\.$",
+      "Auf diesem Hmelj-Server ist kein OAuth-Client für $1 eingerichtet. Ein Admin muss ihn zuerst unter Einstellungen → Admin → OAuth-Anbieter einrichten."
+    ],
+    [
+      "^The mail server rejected these credentials \\((.*)\\)\\. Check the username and password — an app password works too\\.$",
+      "Der Mailserver hat diese Anmeldedaten abgelehnt ($1). Prüfe Benutzername und Passwort – ein App-Passwort funktioniert auch."
+    ],
+    [
+      "^The JMAP server did not answer within (\\d+)s$",
+      "Der JMAP-Server hat nicht innerhalb von $1 s geantwortet"
+    ],
+    [
+      "^The JMAP server redirects to a host this Hmelj does not allow \\((.*)\\)\\. Allowed: (.*)$",
+      "Der JMAP-Server leitet zu einem Host weiter, den dieses Hmelj nicht erlaubt ($1). Erlaubt: $2"
+    ],
+    [
+      "^The JMAP server sends requests to a host this Hmelj does not allow \\((.*)\\)\\. Allowed: (.*)$",
+      "Der JMAP-Server schickt Anfragen an einen Host, den dieses Hmelj nicht erlaubt ($1). Erlaubt: $2"
+    ],
+    [
+      "^The message is larger than this server accepts \\((.*) MB\\)$",
+      "Die Nachricht ist größer, als dieser Server akzeptiert ($1 MB)"
+    ],
+    [
+      "^Too many files for one archive \\((\\d+)\\)$",
+      "Zu viele Dateien für ein Archiv ($1)"
+    ],
+    [
+      "^Microsoft Graph timed out after (\\d+)s \\((.*)\\)$",
+      "Microsoft Graph hat nach $1 s nicht geantwortet ($2)"
+    ],
+    [
+      "^Exchange request timed out after (\\d+)s \\((.*)\\)$",
+      "Exchange hat nach $1 s nicht geantwortet ($2)"
+    ],
+    [
+      "^Archived (\\d+) message\\(s\\) older than (\\d+) days$",
+      "$1 Nachricht(en) archiviert, die älter als $2 Tage sind"
+    ],
+    [
+      "^Calendar sync failed for (.*)$",
+      "Kalender-Synchronisierung fehlgeschlagen: $1"
+    ],
+    [
+      "^Contact sync failed for (.*)$",
+      "Kontakt-Synchronisierung fehlgeschlagen: $1"
+    ],
+    [
+      "^Contact sync: (\\d+) added, (\\d+) updated, (\\d+) removed$",
+      "Kontakt-Synchronisierung: $1 hinzugefügt, $2 aktualisiert, $3 entfernt"
+    ],
+    [
+      "^Could not send \"(.*)\"$",
+      "„$1“ konnte nicht gesendet werden"
+    ],
+    [
+      "^Scheduled message \"(.*)\" could not be sent$",
+      "Die geplante Nachricht „$1“ konnte nicht gesendet werden"
+    ],
+    [
+      "^Filters could not run on (.*)$",
+      "Filter konnten nicht ausgeführt werden: $1"
+    ],
+    [
+      "^Out-of-office reply to (.*) failed$",
+      "Abwesenheitsantwort an $1 fehlgeschlagen"
     ]
   ]
 }
