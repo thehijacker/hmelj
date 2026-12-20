@@ -1702,7 +1702,7 @@
     "An attachment has no usable content": "Ein Anhang hat keinen verwendbaren Inhalt",
     "That is not a valid secret": "Das ist kein gültiger Schlüssel",
     "Those attachments are too large to bundle into one download": "Diese Anhänge sind zu groß für einen gemeinsamen Download",
-    "Not a language the built-in checker knows — your browser's spellchecker is used instead": "Keine Sprache, die die eingebaute Prüfung kennt — stattdessen wird die Rechtschreibprüfung Ihres Browsers verwendet"
+    "Not a language the built-in checker knows — your browser's spellchecker is used instead": "Keine Sprache, die die eingebaute Prüfung kennt — stattdessen wird die Rechtschreibprüfung deines Browsers verwendet"
   },
   "prefixes": [
     [

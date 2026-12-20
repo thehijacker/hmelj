@@ -11,6 +11,8 @@ set when the release is tagged — entries are never given one in advance.
 
 ### Unread first: lists unread mail above read mail, from the button above the list or Settings › General (#19)
 
+### Spell check: a message in a language Hmelj has no dictionary for is left to the browser's spell checker instead of being underlined throughout (#22)
+
 ### Translations: search box help, printed message headers and many server messages were still in English
 
 ## 1.3.0 — 2026-12-20

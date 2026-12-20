@@ -47,6 +47,17 @@ console.log('\na short sample is not enough to call a language unsupported');
   ok(!r.unsupported, 'three French words are not yet a verdict');
 }
 
+console.log('\nan unsupported verdict is only final on enough text');
+{
+  const OPENING = 'Živjo Thierry, Giulia, Paolo, Matteo, Kestouf, Yannick, jutri';
+  const early = await check(words(OPENING), 'auto');
+  ok(early.unsupported && !early.confident, 'an opening full of names looks foreign, but is not final');
+  const later = await check(words(OPENING + ' imamo sestanek ob desetih, prosim potrdite udeležbo in pošljite dokumente.'), 'auto');
+  ok(!later.unsupported && later.language === 'sl', '…and the rest of the message settles it as Slovenian');
+  const long = await check(words(TEXTS.french), 'auto');
+  ok(long.unsupported && long.confident, 'a whole French message is final');
+}
+
 console.log('\na language picked by hand is always checked');
 {
   const r = await check(words(TEXTS.french), 'en');

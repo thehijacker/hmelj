@@ -122,6 +122,10 @@ const CONFIDENT_MARGIN = 0.12;
 // half full of names, and at 0.50 with a typo in every third word. The line sits
 // in that gap.
 const SUPPORTED_MIN_RATIO = 0.45;
+// ...and how many words it takes for that verdict to be final. Eight words can be
+// a greeting full of names, or a French hello above an English message, so until
+// then `unsupported` is reported as not `confident` and the client keeps asking.
+const UNSUPPORTED_SURE_SAMPLE = 25;
 
 /**
  * Which language is this? Scored by how much of the sample each dictionary
@@ -135,7 +139,8 @@ const SUPPORTED_MIN_RATIO = 0.45;
  *   `confident` false means "this is the best guess available, but don't build
  *   anything on it" — see above. `unsupported` (with lang null) means a large
  *   enough sample that no dictionary here recognises: the caller should not
- *   check it at all (see SUPPORTED_MIN_RATIO).
+ *   check it at all (see SUPPORTED_MIN_RATIO), and may ask again with more text
+ *   unless `confident`.
  */
 export async function detect(words, fallback = 'en') {
   const sample = words.filter((w) => !skippable(w)).slice(0, DETECT_SAMPLE);
@@ -158,7 +163,7 @@ export async function detect(words, fallback = 'en') {
   scores.sort((a, b) => b.score - a.score);
   // Only on a real sample: a few words of English can all be names.
   if (sample.length >= CONFIDENT_SAMPLE && scores[0].known < SUPPORTED_MIN_RATIO) {
-    return { lang: null, confident: true, unsupported: true };
+    return { lang: null, confident: sample.length >= UNSUPPORTED_SURE_SAMPLE, unsupported: true };
   }
   const margin = scores.length > 1 ? scores[0].score - scores[1].score : 1;
   return {
@@ -202,7 +207,7 @@ export async function check(words, language = 'auto', custom = new Set()) {
   // A language with no dictionary here: say so instead of checking it against
   // the wrong one. The client hands the composer back to the browser's own
   // spellchecker, which usually does know the language.
-  if (detection.unsupported) return { language: null, confident: true, unsupported: true, bad: {} };
+  if (detection.unsupported) return { language: null, confident: detection.confident, unsupported: true, bad: {} };
 
   const spell = await instance(lang);
   if (!spell) return { language: lang, confident: false, bad: {}, unavailable: true };
