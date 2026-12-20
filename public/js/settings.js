@@ -819,12 +819,6 @@ const Settings = (() => {
   async function editOutOfOffice(accountId) {
     let cur;
     try { cur = await API.outOfOffice(accountId); } catch (e) { toast(e.message, 5000); return; }
-    const pad = (n) => String(n).padStart(2, '0');
-    const local = (ms) => {
-      if (!ms) return '';
-      const d = new Date(ms);
-      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    };
     const fld = (label, html, hint = '') => `<label class="set-field"><span class="set-label">${esc(label)}</span>${html}${hint ? `<span class="set-hint">${esc(hint)}</span>` : ''}</label>`;
     const how = cur.via === 'exchange'
       ? I18n.t('Saved on Exchange, which sends the replies itself — they keep going out even when Hmelj is not running, and Outlook shows the same setting.')
@@ -833,24 +827,24 @@ const Settings = (() => {
       : I18n.t('Hmelj sends the replies as new mail arrives, so they go out only while Hmelj is running. Each sender gets one reply; mailing lists, newsletters and other automatic mail never do.');
     const bodyHtml = `
       <label class="set-field" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="ooo-on" ${cur.enabled ? 'checked' : ''}> ${esc(I18n.t('Send an out-of-office reply'))}</label>
-      ${fld(I18n.t('From'), `<input type="datetime-local" id="ooo-start" value="${escAttr(local(cur.start))}">`, I18n.t('Leave empty to start now.'))}
-      ${fld(I18n.t('Until'), `<input type="datetime-local" id="ooo-end" value="${escAttr(local(cur.end))}">`, I18n.t('Leave empty to keep it on until you turn it off.'))}
+      ${fld(I18n.t('From'), TimeField.dateTimeHtml('ooo-start', cur.start || null), I18n.t('Leave empty to start now.'))}
+      ${fld(I18n.t('Until'), TimeField.dateTimeHtml('ooo-end', cur.end || null), I18n.t('Leave empty to keep it on until you turn it off.'))}
       ${cur.via === 'exchange' ? '' : fld(I18n.t('Subject'), `<input id="ooo-subject" value="${escAttr(cur.subject || '')}" placeholder="${escAttr(I18n.t('Re: the original subject'))}">`)}
       ${fld(I18n.t('Reply text'), `<textarea id="ooo-message" rows="6">${esc(cur.message || '')}</textarea>`)}
       <p class="set-hint">${esc(how)}${cur.replied ? ' ' + esc(I18n.t('Answered so far: {n}').replace('{n}', cur.replied)) : ''}</p>`;
-    const toMs = (v) => (v ? new Date(v).getTime() : null);
     const vals = await Dialog.form(I18n.t('Out of office'), bodyHtml, {
       okLabel: I18n.t('Save'),
       wide: true,
       getValue: () => ({
         enabled: document.getElementById('ooo-on').checked,
-        start: toMs(document.getElementById('ooo-start').value),
-        end: toMs(document.getElementById('ooo-end').value),
+        start: TimeField.readDateTime('ooo-start'),
+        end: TimeField.readDateTime('ooo-end'),
         subject: document.getElementById('ooo-subject')?.value || '',
         message: document.getElementById('ooo-message').value,
       }),
     });
     if (!vals || vals === 'cancel') return;
+    if (Number.isNaN(vals.start) || Number.isNaN(vals.end)) { toast(I18n.t('That is not a valid date')); return; }
     try {
       const saved = await API.saveOutOfOffice(accountId, vals);
       toast(saved.enabled ? (saved.active ? I18n.t('Out-of-office reply is on') : I18n.t('Out-of-office reply is scheduled')) : I18n.t('Out-of-office reply is off'));
@@ -3386,9 +3380,9 @@ const Settings = (() => {
                 <label class="mini-toggle" style="min-width:70px">
                   <input type="checkbox" class="sched-day-active" data-day="${key}" ${d.active ? 'checked' : ''}> ${I18n.t(label)}
                 </label>
-                <input type="time" class="sched-day-from" data-day="${key}" value="${escAttr(d.from || '08:00')}" ${d.active ? '' : 'disabled'}>
+                ${TimeField.html(d.from || '08:00', `class="sched-day-from" data-day="${key}" ${d.active ? '' : 'disabled'}`)}
                 <span>–</span>
-                <input type="time" class="sched-day-to" data-day="${key}" value="${escAttr(d.to || '18:00')}" ${d.active ? '' : 'disabled'}>
+                ${TimeField.html(d.to || '18:00', `class="sched-day-to" data-day="${key}" ${d.active ? '' : 'disabled'}`)}
               </div></div>`;
             }).join('')}
           </div>
@@ -3432,8 +3426,8 @@ const Settings = (() => {
       const day = cb.dataset.day;
       days[day] = {
         active: cb.checked,
-        from: container.querySelector(`.sched-day-from[data-day="${day}"]`).value || '08:00',
-        to: container.querySelector(`.sched-day-to[data-day="${day}"]`).value || '18:00',
+        from: TimeField.read(container.querySelector(`.sched-day-from[data-day="${day}"]`)) || '08:00',
+        to: TimeField.read(container.querySelector(`.sched-day-to[data-day="${day}"]`)) || '18:00',
       };
     });
     return { mode, days, skipHolidays: container.querySelector('.sched-skip-holidays').checked };

@@ -2677,14 +2677,6 @@ const Compose = (() => {
     return t.getTime();
   }
 
-  /** Local time as the value a datetime-local input wants (no timezone, no
-   *  seconds) — toISOString would silently shift it by the UTC offset. */
-  function toLocalInputValue(ms) {
-    const d = new Date(ms);
-    const p = (n) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-  }
-
   /**
    * The "when?" menu, as a promise of a timestamp (or null if dismissed).
    * Shared by compose's own Send ▾ and by rescheduling an already-queued message
@@ -2841,18 +2833,17 @@ const Compose = (() => {
       items.push({
         label: 'Pick date & time…',
         onClick: async () => {
-          const suggested = toLocalInputValue(current || nextLocalAt(8, 0, 1));
           const value = await Dialog.form(
             I18n.t(snoozing ? 'Snooze until' : 'Send later'),
             `<label class="dialog-label">${I18n.t(snoozing ? 'Bring this message back at' : 'Send this message at')}</label>
-             <input class="dialog-input" type="datetime-local" value="${escAttr(suggested)}">
+             <div class="dialog-datetime">${TimeField.dateTimeHtml('pick-at', current || nextLocalAt(8, 0, 1), { dateAttrs: 'class="dialog-input"', timeAttrs: 'class="dialog-input"' })}</div>
              <div class="set-hint">${I18n.t(snoozing
                ? 'If your server is not running then, the message comes back as soon as it is.'
                : 'Your server has to be running then — if it is not, the message goes out as soon as it is back.')}</div>`,
-            { okLabel: I18n.t(snoozing ? 'Snooze' : 'Schedule'), getValue: (r) => r.querySelector('.dialog-input').value },
+            { okLabel: I18n.t(snoozing ? 'Snooze' : 'Schedule'), getValue: (r) => TimeField.readDateTime('pick-at', r) ?? 'empty' },
           );
-          if (!value) return done(null); // cancelled, or the picker left empty
-          const at = new Date(value).getTime();
+          if (!value || value === 'empty') return done(null); // cancelled, or the picker left empty
+          const at = value;
           if (!Number.isFinite(at)) { toast(I18n.t('That is not a valid date')); return done(null); }
           done(at);
         },

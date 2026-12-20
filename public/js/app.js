@@ -1444,11 +1444,12 @@ function showMuteMenu(accountId, path, x, y) {
       const value = await Dialog.form(
         I18n.t('Mute') + ': ' + path,
         `<label class="dialog-label">${I18n.t('Silence notifications until')}</label>
-         <input class="dialog-input" type="time" value="${escAttr(suggested)}">
+         ${TimeField.html(suggested, 'class="dialog-input"')}
          <div class="set-hint">${I18n.t('A time that has already passed today means that time tomorrow.')}</div>`,
-        { okLabel: I18n.t('Mute'), getValue: (r) => r.querySelector('.dialog-input').value },
+        { okLabel: I18n.t('Mute'), getValue: (r) => TimeField.read(r.querySelector('.dialog-input')) ?? 'invalid' },
       );
       if (!value) return; // cancelled, or the picker left empty
+      if (value === 'invalid') { toast(I18n.t('That is not a valid time')); return; }
       const [hh, mm] = value.split(':').map(Number);
       if (!Number.isFinite(hh) || !Number.isFinite(mm)) return;
       setFolderMute(accountId, path, nextLocalTime(hh, mm));

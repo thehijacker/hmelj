@@ -10,7 +10,7 @@
 //    exist. What this branch contributes is the SIGNAL — the X-Hmelj-Offline
 //    503 below is how api.js tells "nothing answered" from "the server said no",
 //    and it is what makes it reach for the offline store.
-const VERSION = 'hmelj-20261220104';
+const VERSION = 'hmelj-20261220105';
 const SHELL = [
   '/',
   '/index.html',
@@ -31,6 +31,7 @@ const SHELL = [
   '/i18n/sl.json',
   '/js/api.js',
   '/js/dialog.js',
+  '/js/timeField.js',
   // Was missing until 2026-08-31 — a pre-existing gap found while adding
   // calendar.js below. app.js calls ScheduleUtil.ensureHolidaysLoaded() during
   // its notification setup, so offline this was an undefined global on a path

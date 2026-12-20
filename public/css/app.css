@@ -2822,6 +2822,13 @@ label:has(> .set-help) .set-help { margin-left: auto; }
 }
 .dialog-input:focus, .dialog input:not([type="checkbox"]):not([type="radio"]):focus { outline: 2px solid var(--accent); border-color: transparent; }
 .dialog input[type="checkbox"], .dialog input[type="radio"] { flex: 0 0 auto; margin: 0; accent-color: var(--accent); }
+/* A date beside a time (timeField.js), in place of datetime-local. `body` only
+   to outrank the full-width .dialog input rule above. */
+.hm-datetime { display: flex; gap: 8px; align-items: center; }
+body .hm-datetime input:not([type="checkbox"]):not([type="radio"]) { min-width: 0; }
+body .hm-datetime input[type="date"] { flex: 1 1 auto; width: auto; }
+body .hm-datetime input[data-hm-time] { flex: 0 0 8em; width: 8em; }
+input[data-hm-time].invalid { border-color: var(--danger); outline-color: var(--danger); }
 
 /* The "which of these collections do you want?" list — a Google account brings
    back a dozen, several of them with long shared-calendar names, so the rows

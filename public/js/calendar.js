@@ -679,11 +679,27 @@ const Calendar = (() => {
     return rule;
   }
 
+  /** A date and a time field (timeField.js), for `ce-start` / `ce-end`. The
+   *  time half is hidden, not removed, for an all-day event: ticking the box
+   *  off again brings back the time that was there. `ms` is a timed instant;
+   *  `day` the 'YYYY-MM-DD' of an all-day one. */
+  function dateTimeFields(id, ms, day, allDay) {
+    const html = TimeField.dateTimeHtml(id, ms, { timeAttrs: allDay ? 'hidden' : '' });
+    return day ? html.replace(`id="${id}-date" value=""`, `id="${id}-date" value="${day}"`) : html;
+  }
+
+  /** What one of the two holds, as the ms fromLocalInput would give: UTC
+   *  midnight for an all-day date, the local instant otherwise. */
+  function formInstant(id, allDay) {
+    if (allDay) return fromLocalInput(document.getElementById(`${id}-date`)?.value || '', true);
+    const t = TimeField.readDateTime(id);
+    return t == null ? NaN : t;
+  }
+
   /** The start the form currently holds, for deciding whether a BYDAY adds
    *  anything — read live, because moving the event moves its weekday. */
   function currentFormStart() {
-    const v = document.getElementById('ce-start')?.value || '';
-    const t = fromLocalInput(v, document.getElementById('ce-allday')?.checked);
+    const t = formInstant('ce-start', document.getElementById('ce-allday')?.checked);
     return Number.isFinite(t) ? t : Date.now();
   }
 
@@ -740,8 +756,8 @@ const Calendar = (() => {
       <label class="mini-toggle" style="gap:6px;margin:2px 0 8px">
         <input type="checkbox" id="ce-allday" ${allDay ? 'checked' : ''}> <span>${esc(I18n.t('All day'))}</span>
       </label>
-      ${field(I18n.t('Starts'), `<input id="ce-start" type="${allDay ? 'date' : 'datetime-local'}" value="${escAttr(toLocalInput(start, allDay))}">`)}
-      ${field(I18n.t('Ends'), `<input id="ce-end" type="${allDay ? 'date' : 'datetime-local'}" value="${escAttr(toLocalInput(allDay ? end - 1 : end, allDay))}">`)}
+      ${field(I18n.t('Starts'), dateTimeFields('ce-start', allDay ? null : start, allDay ? toLocalInput(start, true) : null, allDay))}
+      ${field(I18n.t('Ends'), dateTimeFields('ce-end', allDay ? null : end, allDay ? toLocalInput(end - 1, true) : null, allDay))}
       ${field(I18n.t('Calendar'), sel('ce-cal', writable.map((c) => [c.id, `${c.displayName} (${c.sourceLabel})`]),
         existing?.calendarId || writable[0].id))}
       ${field(I18n.t('Repeats'), `<select id="ce-rrule">${opt(REPEATS, custom ? CUSTOM : (known ? rrule : ''))}${
@@ -768,12 +784,8 @@ const Calendar = (() => {
     const vals = await Dialog.form(existing ? I18n.t('Edit event') : I18n.t('New event'), bodyHtml, {
       okLabel: I18n.t('Save'),
       wide: true,
-      // The two date inputs are `date` or `datetime-local` depending on the
-      // all-day box, and the box can be ticked AFTER the form is drawn. Without
-      // this the inputs kept whichever type they were rendered with while
-      // getValue read them as the other, and saving an all-day event failed
-      // with "That is not a valid date" — a message about the input rather than
-      // about the real problem, which was that nothing had told it to change.
+      // The all-day box can be ticked AFTER the form is drawn, and it decides
+      // whether the time halves of Starts/Ends are shown and read at all.
       onOpen: (root) => {
         bindColorPicker();
         bindRepeatPicker();
@@ -785,41 +797,27 @@ const Calendar = (() => {
         // one (see attachRecipients in compose.js).
         Compose.attachRecipients?.(root.querySelector('#ce-attendees'), { groups: false });
         const box = root.querySelector('#ce-allday');
-        const startEl = root.querySelector('#ce-start');
-        const endEl = root.querySelector('#ce-end');
-
-        // Converted as STRINGS, not through an instant. Both input types hold
-        // a local wall-clock value, so the date part of one is the date part of
-        // the other — while routing it through epoch milliseconds would apply
-        // the all-day UTC anchoring to a value that is not anchored yet, and
-        // move the date a day for anyone whose local time is past midnight but
-        // whose UTC time is not.
-        const dayPart = (v) => (/^\d{4}-\d{2}-\d{2}/.exec(v || '') || [''])[0];
-        const DEFAULT_START = '09:00';
-        const DEFAULT_END = '10:00';
-
+        // A time that was never there (the event was all-day when the form
+        // opened) gets a working morning rather than midnight when the box is
+        // ticked off — midnight to midnight is not what anybody means by an
+        // untimed event made timed. The end date follows the start if empty.
         box.addEventListener('change', () => {
           const on = box.checked;
-          const sDay = dayPart(startEl.value) || toLocalInput(Date.now(), true);
-          const eDay = dayPart(endEl.value) || sDay;
-          for (const el of [startEl, endEl]) el.type = on ? 'date' : 'datetime-local';
-          if (on) {
-            startEl.value = sDay;
-            endEl.value = eDay;
-          } else {
-            // An all-day event carries no clock, so there is nothing to put
-            // back — midnight to midnight is not what anybody means by an
-            // untimed event made timed, and a working morning is the honest
-            // guess.
-            startEl.value = `${sDay}T${DEFAULT_START}`;
-            endEl.value = `${eDay}T${DEFAULT_END}`;
+          for (const [id, def] of [['ce-start', '09:00'], ['ce-end', '10:00']]) {
+            const t = root.querySelector(`#${id}-time`);
+            t.hidden = on;
+            if (!on && !t.value.trim()) t.value = TimeField.format(def);
           }
+          const sd = root.querySelector('#ce-start-date');
+          const ed = root.querySelector('#ce-end-date');
+          if (!sd.value) sd.value = toLocalInput(Date.now(), true);
+          if (!ed.value) ed.value = sd.value;
         });
       },
       getValue: () => {
         const isAllDay = document.getElementById('ce-allday').checked;
-        const s = fromLocalInput(document.getElementById('ce-start').value, isAllDay);
-        let e = fromLocalInput(document.getElementById('ce-end').value, isAllDay);
+        const s = formInstant('ce-start', isAllDay);
+        let e = formInstant('ce-end', isAllDay);
         // An all-day event's stored end is EXCLUSIVE — the day after the last
         // one — while the form shows the last day itself, which is what a person
         // means by "ends on".
