@@ -112,6 +112,16 @@ const CONFIDENT_SAMPLE = 8;
 // almost no vocabulary, so a genuine match wins by a mile; anything close is a
 // short or mixed-language sample that shouldn't be trusted to stick.
 const CONFIDENT_MARGIN = 0.12;
+// Below this share of words recognised by the BEST dictionary, the text is in a
+// language this server has no dictionary for (French, German, Croatian…). The
+// winner of a contest between two wrong dictionaries is still wrong: checking
+// French against English underlines nearly every word, which is worse than not
+// checking at all. Measured on ordinary mails: French and German prose score
+// 0.22–0.33 against English (cognates like "client", "message", "contact" are
+// most of what it knows) and less against Slovenian; English stays at 0.75 even
+// half full of names, and at 0.50 with a typo in every third word. The line sits
+// in that gap.
+const SUPPORTED_MIN_RATIO = 0.45;
 
 /**
  * Which language is this? Scored by how much of the sample each dictionary
@@ -121,8 +131,11 @@ const CONFIDENT_MARGIN = 0.12;
  * "the"/"and") are folded in at half weight: they're the single most reliable
  * signal in a short sample, which is exactly where the ratio alone is weakest.
  *
- * @returns {{lang: string, confident: boolean}} `confident` false means "this is
- *   the best guess available, but don't build anything on it" — see above.
+ * @returns {{lang: string|null, confident: boolean, unsupported?: boolean}}
+ *   `confident` false means "this is the best guess available, but don't build
+ *   anything on it" — see above. `unsupported` (with lang null) means a large
+ *   enough sample that no dictionary here recognises: the caller should not
+ *   check it at all (see SUPPORTED_MIN_RATIO).
  */
 export async function detect(words, fallback = 'en') {
   const sample = words.filter((w) => !skippable(w)).slice(0, DETECT_SAMPLE);
@@ -138,11 +151,15 @@ export async function detect(words, fallback = 'en') {
       if (spell.correct(w)) known++;
       if (STOPWORDS[lang].has(w.toLowerCase())) stop++;
     }
-    scores.push({ lang, score: known / sample.length + (stop / sample.length) * 0.5 });
+    scores.push({ lang, known: known / sample.length, score: known / sample.length + (stop / sample.length) * 0.5 });
   }
   if (!scores.length) return { lang: fallback, confident: false };
 
   scores.sort((a, b) => b.score - a.score);
+  // Only on a real sample: a few words of English can all be names.
+  if (sample.length >= CONFIDENT_SAMPLE && scores[0].known < SUPPORTED_MIN_RATIO) {
+    return { lang: null, confident: true, unsupported: true };
+  }
   const margin = scores.length > 1 ? scores[0].score - scores[1].score : 1;
   return {
     lang: scores[0].lang,
@@ -182,6 +199,10 @@ export async function check(words, language = 'auto', custom = new Set()) {
     ? await detect(words)
     : { lang: language, confident: true };
   const lang = detection.lang;
+  // A language with no dictionary here: say so instead of checking it against
+  // the wrong one. The client hands the composer back to the browser's own
+  // spellchecker, which usually does know the language.
+  if (detection.unsupported) return { language: null, confident: true, unsupported: true, bad: {} };
 
   const spell = await instance(lang);
   if (!spell) return { language: lang, confident: false, bad: {}, unavailable: true };

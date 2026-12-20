@@ -1701,7 +1701,8 @@
     "Attachments must be a list": "Attachments must be a list",
     "An attachment has no usable content": "An attachment has no usable content",
     "That is not a valid secret": "That is not a valid secret",
-    "Those attachments are too large to bundle into one download": "Those attachments are too large to bundle into one download"
+    "Those attachments are too large to bundle into one download": "Those attachments are too large to bundle into one download",
+    "Not a language the built-in checker knows — your browser's spellchecker is used instead": "Not a language the built-in checker knows — your browser's spellchecker is used instead"
   },
   "prefixes": [
     [

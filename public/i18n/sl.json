@@ -1701,7 +1701,8 @@
     "Attachments must be a list": "Priponke morajo biti seznam",
     "An attachment has no usable content": "Priponka nima uporabne vsebine",
     "That is not a valid secret": "To ni veljaven skrivni ključ",
-    "Those attachments are too large to bundle into one download": "Te priponke so prevelike za en skupen prenos"
+    "Those attachments are too large to bundle into one download": "Te priponke so prevelike za en skupen prenos",
+    "Not a language the built-in checker knows — your browser's spellchecker is used instead": "Tega jezika vgrajeni črkovalnik ne pozna — namesto njega se uporablja črkovalnik vašega brskalnika"
   },
   "prefixes": [
     [
