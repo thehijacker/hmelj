@@ -11,6 +11,10 @@ set when the release is tagged — entries are never given one in advance.
 
 ### Unread first: lists unread mail above read mail, from the button above the list or Settings › General (#19)
 
+### Compose window: a third size that fills almost the whole window, on the same button (desktop)
+
+### Pasting or dropping an image into a message asks whether to insert it in the text or attach it
+
 ### Spell check: a message in a language Hmelj has no dictionary for is left to the browser's spell checker instead of being underlined throughout (#22)
 
 ### Translations: search box help, printed message headers and many server messages were still in English

@@ -1702,7 +1702,14 @@
     "An attachment has no usable content": "Ein Anhang hat keinen verwendbaren Inhalt",
     "That is not a valid secret": "Das ist kein gültiger Schlüssel",
     "Those attachments are too large to bundle into one download": "Diese Anhänge sind zu groß für einen gemeinsamen Download",
-    "Not a language the built-in checker knows — your browser's spellchecker is used instead": "Keine Sprache, die die eingebaute Prüfung kennt — stattdessen wird die Rechtschreibprüfung deines Browsers verwendet"
+    "Not a language the built-in checker knows — your browser's spellchecker is used instead": "Keine Sprache, die die eingebaute Prüfung kennt — stattdessen wird die Rechtschreibprüfung deines Browsers verwendet",
+    "Maximize": "Maximieren",
+    "Restore size": "Normale Größe",
+    "Add image": "Bild hinzufügen",
+    "How do you want to add this image?": "Wie möchtest du dieses Bild hinzufügen?",
+    "How do you want to add these images?": "Wie möchtest du diese Bilder hinzufügen?",
+    "As attachment": "Als Anhang",
+    "Insert in the text": "In den Text einfügen"
   },
   "prefixes": [
     [

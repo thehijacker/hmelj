@@ -160,7 +160,8 @@ const Compose = (() => {
     if (typeof paintFollowUpBadge === 'function') paintFollowUpBadge();
   }
 
-  // Whether the composer opens enlarged on THIS machine. A dedicated key rather
+  // Which size the composer opens at on THIS machine (see WINDOW_SIZES; '0', '1' or
+  // '2' — '1' has always meant "enlarged"). A dedicated key rather
   // than a device setting: this is window position, the same kind of thing
   // Dialog's own `hmelj.dialogExpanded` and the remembered Settings tab keep —
   // not a preference worth syncing to the server and pushing onto a phone.
@@ -211,9 +212,44 @@ const Compose = (() => {
    *  by open() and by the enlarge button, so the two cannot disagree about
    *  which screens the remembered size applies to. */
   const isNarrow = () => matchMedia('(max-width: 900px)').matches;
-  const wantsLarge = () => {
-    try { return localStorage.getItem(COMPOSE_LARGE_KEY) === '1'; } catch { return false; }
+  /** The desktop sizes the titlebar button steps through. `glyph` and `title`
+   *  describe what the NEXT click does, so each entry names the size after it. */
+  const WINDOW_SIZES = [
+    { classes: [], glyph: '⤢', title: 'Enlarge' },
+    { classes: ['large'], glyph: '⛶', title: 'Maximize' },
+    { classes: ['large', 'max'], glyph: '⤡', title: 'Restore size' },
+  ];
+  const storedSize = () => {
+    try { return Math.min(2, Math.max(0, parseInt(localStorage.getItem(COMPOSE_LARGE_KEY), 10) || 0)); } catch { return 0; }
   };
+  const currentSize = () => (el().classList.contains('max') ? 2 : el().classList.contains('large') ? 1 : 0);
+
+  /** 'max' always travels with 'large': its CSS is desktop-only, so a window
+   *  narrowed to phone width falls back to the full-page rules by itself. */
+  function setSize(n) {
+    el().classList.toggle('large', WINDOW_SIZES[n].classes.includes('large'));
+    el().classList.toggle('max', WINDOW_SIZES[n].classes.includes('max'));
+    const b = document.getElementById('btn-compose-enlarge');
+    // On a phone the button is a plain on/off, so it never offers "Maximize".
+    const show = isNarrow() && n ? WINDOW_SIZES[2] : WINDOW_SIZES[n];
+    b.textContent = show.glyph;
+    b.title = I18n.t(show.title);
+    matchNormalHeight();
+  }
+
+  /** The enlarged window is wider, not shorter: the same message wraps into
+   *  fewer lines there, so left to its content it came out lower than the
+   *  normal one. Measured at the normal size, and handed to app.css as the
+   *  least height the enlarged one may have. */
+  function matchNormalHeight() {
+    const w = el();
+    if (isNarrow() || currentSize() !== 1 || w.hidden || w.classList.contains('minimized')) return;
+    w.classList.remove('large');
+    growRecipients(); // their heights are set for the width they were measured at
+    w.style.setProperty('--compose-normal-h', `${w.offsetHeight}px`);
+    w.classList.add('large');
+    growRecipients();
+  }
 
   function setIdentities(list) {
     identities = list;
@@ -688,7 +724,7 @@ const Compose = (() => {
     // reset every time, which is the whole reason this reads a stored value at
     // all — somebody who works in the big window was re-enlarging it on every
     // single message.
-    el().classList.toggle('large', isNarrow() || wantsLarge());
+    setSize(isNarrow() ? 1 : storedSize());
     closeContactSuggest();
     renderAttachments();
     const idSel = document.getElementById('c-identity');
@@ -749,6 +785,7 @@ const Compose = (() => {
     // for one in this context) — same path the From <select>'s change
     // handler below uses to swap it when the identity changes mid-compose.
     applySignatureForIdentity(currentIdentity(), context);
+    matchNormalHeight(); // setSize above measured the window before it was filled
     startAutosave();
     placeInitialFocus(to, context, plain);
     // Deferred one tick: reply()/forward() call open() and then set replyMeta
@@ -1285,18 +1322,45 @@ const Compose = (() => {
   /**
    * Files arriving from a paste or a drop.
    *
-   * An image goes INTO the body when there is a body to put it in — that is
-   * what pasting a screenshot means in every other mail client. In plain-text
-   * mode there is no such thing as an inline image, so it becomes an ordinary
-   * attachment instead of being silently dropped.
+   * An image that CAN go into the body is asked about: in the text, or as an
+   * attachment. Both are ordinary things to want and nothing about the file says
+   * which. Enter takes the first, so paste-and-Enter is still quick; Cancel adds
+   * nothing at all. In plain-text mode there is no such thing as an inline
+   * image, so it becomes an attachment without a question.
    */
-  function acceptFiles(files, { inline = false } = {}) {
+  async function acceptFiles(files, { inline = false } = {}) {
     const list = [...files].filter(Boolean);
     if (!list.length) return false;
+    const isImage = (f) => (f.type || '').startsWith('image/');
+    const images = list.filter(isImage).length;
+    let intoBody = inline && images > 0 && !isPlain();
+    if (intoBody) {
+      // The dialog takes the focus, and the caret with it.
+      const ed = document.getElementById('c-editor');
+      const sel = window.getSelection();
+      const range = sel?.rangeCount && ed.contains(sel.getRangeAt(0).commonAncestorContainer)
+        ? sel.getRangeAt(0).cloneRange() : null;
+      const how = await Dialog.choose(
+        I18n.t(images === 1 ? 'How do you want to add this image?' : 'How do you want to add these images?'),
+        {
+          title: I18n.t('Add image'),
+          buttons: [
+            { label: I18n.t('As attachment'), value: 'attach' },
+            { label: I18n.t('Insert in the text'), value: 'inline', primary: true },
+          ],
+        },
+      );
+      ed.focus();
+      if (range && ed.contains(range.commonAncestorContainer)) {
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+      if (!how) return false;
+      intoBody = how === 'inline';
+    }
     list.forEach((f, i) => {
-      const isImage = (f.type || '').startsWith('image/');
       const name = f.name || nameForBlob(f, i);
-      if (inline && isImage && !isPlain()) insertInlineImage(f, name);
+      if (intoBody && isImage(f)) insertInlineImage(f, name);
       else addBlob(f, name, f.type);
     });
     return true;
@@ -2995,7 +3059,7 @@ const Compose = (() => {
       win.classList.remove('drag-over');
       if (!files.length) return; // dragged text or a link — let the browser do its normal thing
       e.preventDefault();
-      // Inline only when dropped INTO the message body; onto the header or the
+      // Inline (after asking) only when dropped INTO the message body; onto the header or the
       // attachment strip means "attach this".
       acceptFiles(files, { inline: editor.contains(e.target) });
     });
@@ -3032,16 +3096,18 @@ const Compose = (() => {
     document.getElementById('btn-draft-save').addEventListener('click', () => { dirty = true; saveDraftNow(); });
     document.getElementById('btn-compose-min').addEventListener('click', () => el().classList.toggle('minimized'));
     document.getElementById('compose-titlebar').addEventListener('dblclick', () => el().classList.toggle('minimized'));
-    // "Bigger, not full-space" on desktop, full page size on mobile — see
-    // the .compose-window.large rules in app.css for the actual sizing;
-    // this button just toggles the class.
+    // Desktop: normal → larger → almost the whole window → normal. Phone: full
+    // page on/off. See .compose-window.large / .max in app.css for the sizing.
     document.getElementById('btn-compose-enlarge').addEventListener('click', () => {
-      const large = el().classList.toggle('large');
+      const size = isNarrow() ? (currentSize() ? 0 : 1) : (currentSize() + 1) % WINDOW_SIZES.length;
+      setSize(size);
+      closeContactSuggest(); // it was placed against the old position
+      growRecipients();      // a wider field wraps its addresses differently
       // Remembered for next time — but never from a phone, where `large` is
       // forced on by open() regardless and storing "small" from a stray tap
       // would be storing an answer that screen is never asked.
       if (isNarrow()) return;
-      try { localStorage.setItem(COMPOSE_LARGE_KEY, large ? '1' : '0'); } catch { /* private mode */ }
+      try { localStorage.setItem(COMPOSE_LARGE_KEY, String(size)); } catch { /* private mode */ }
     });
     document.getElementById('btn-compose-close').addEventListener('click', requestClose);
     document.getElementById('btn-compose-discard').addEventListener('click', async () => {

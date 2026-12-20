@@ -127,11 +127,41 @@ console.log('\ndrag and drop');
     'drawn as an outline rather than a covering overlay, which would sit between the pointer and the caret it has to aim for');
 }
 
-console.log('\nplain text mode has no such thing as an inline image');
+console.log('\nan image for the body is asked about: in the text, or as an attachment');
 {
-  ok(src.includes('if (inline && isImage && !isPlain()) insertInlineImage(f, name);'),
-    'so a pasted image is attached instead');
-  ok(src.includes('else addBlob(f, name, f.type);'), 'and never silently dropped');
+  // The real function, run with stand-ins for everything it calls.
+  const from = src.indexOf('async function acceptFiles(');
+  const body = src.slice(from, src.indexOf('\n  }\n', from) + 4);
+  const run = async (files, opts, { plain = false, answer = null } = {}) => {
+    const log = { asked: 0, inline: [], attached: [], caret: null };
+    const ed = { contains: () => true, focus() {} };
+    const caret = { commonAncestorContainer: {}, cloneRange: () => caret };
+    const sel = { rangeCount: 1, getRangeAt: () => caret, removeAllRanges() {}, addRange(r) { log.caret = r; } };
+    const fn = new Function('document', 'window', 'Dialog', 'I18n', 'isPlain', 'nameForBlob', 'insertInlineImage', 'addBlob', `return ${body}`)(
+      { getElementById: () => ed }, { getSelection: () => sel },
+      { choose: async () => { log.asked++; sel.rangeCount = 0; return answer; } },
+      { t: (s) => s }, () => plain, () => 'unnamed',
+      (f, n) => log.inline.push(n), (f, n) => log.attached.push(n));
+    await fn(files, opts);
+    return { ...log, caret: log.caret === caret };
+  };
+  const png = { name: 'a.png', type: 'image/png' };
+  const pdf = { name: 'b.pdf', type: 'application/pdf' };
+  let r = await run([png], { inline: true }, { answer: 'inline' });
+  ok(r.asked === 1 && r.inline.join() === 'a.png' && !r.attached.length, 'insert puts it in the text');
+  ok(r.caret, 'where the caret was before the dialog took the focus');
+  r = await run([png], { inline: true }, { answer: 'attach' });
+  ok(r.asked === 1 && r.attached.join() === 'a.png' && !r.inline.length, 'attach makes it an ordinary attachment');
+  r = await run([png, pdf], { inline: true }, { answer: 'inline' });
+  ok(r.asked === 1 && r.inline.join() === 'a.png' && r.attached.join() === 'b.pdf', 'one question for several files; only images go in the text');
+  r = await run([png, pdf], { inline: true }, { answer: null });
+  ok(!r.inline.length && !r.attached.length, 'cancel adds nothing');
+  r = await run([pdf], { inline: true });
+  ok(!r.asked && r.attached.join() === 'b.pdf', 'a file that is not an image is attached without a question');
+  r = await run([png], { inline: false });
+  ok(!r.asked && r.attached.join() === 'a.png', 'so is an image dropped outside the text');
+  r = await run([png], { inline: true }, { plain: true });
+  ok(!r.asked && r.attached.join() === 'a.png', 'and one pasted in plain text mode, which has no inline images');
 }
 
 console.log('\nan inline image is not also an attachment chip');

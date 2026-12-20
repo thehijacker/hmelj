@@ -1702,7 +1702,14 @@
     "An attachment has no usable content": "Priponka nima uporabne vsebine",
     "That is not a valid secret": "To ni veljaven skrivni ključ",
     "Those attachments are too large to bundle into one download": "Te priponke so prevelike za en skupen prenos",
-    "Not a language the built-in checker knows — your browser's spellchecker is used instead": "Tega jezika vgrajeni črkovalnik ne pozna — namesto njega se uporablja črkovalnik vašega brskalnika"
+    "Not a language the built-in checker knows — your browser's spellchecker is used instead": "Tega jezika vgrajeni črkovalnik ne pozna — namesto njega se uporablja črkovalnik vašega brskalnika",
+    "Maximize": "Čez celo okno",
+    "Restore size": "Običajna velikost",
+    "Add image": "Dodaj sliko",
+    "How do you want to add this image?": "Kako želite dodati to sliko?",
+    "How do you want to add these images?": "Kako želite dodati te slike?",
+    "As attachment": "Kot priponko",
+    "Insert in the text": "Vstavi v besedilo"
   },
   "prefixes": [
     [

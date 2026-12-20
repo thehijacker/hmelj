@@ -1702,7 +1702,14 @@
     "An attachment has no usable content": "Une pièce jointe n'a pas de contenu utilisable",
     "That is not a valid secret": "Ce n'est pas une clé secrète valide",
     "Those attachments are too large to bundle into one download": "Ces pièces jointes sont trop volumineuses pour un seul téléchargement",
-    "Not a language the built-in checker knows — your browser's spellchecker is used instead": "Langue non prise en charge par le correcteur intégré — le correcteur de votre navigateur prend le relais"
+    "Not a language the built-in checker knows — your browser's spellchecker is used instead": "Langue non prise en charge par le correcteur intégré — le correcteur de votre navigateur prend le relais",
+    "Maximize": "Agrandir au maximum",
+    "Restore size": "Taille normale",
+    "Add image": "Ajouter une image",
+    "How do you want to add this image?": "Comment voulez-vous ajouter cette image ?",
+    "How do you want to add these images?": "Comment voulez-vous ajouter ces images ?",
+    "As attachment": "En pièce jointe",
+    "Insert in the text": "Insérer dans le texte"
   },
   "prefixes": [
     [

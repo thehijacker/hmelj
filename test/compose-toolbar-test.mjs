@@ -159,7 +159,7 @@ console.log('\nplain-text mode');
 
 console.log('\nthe remembered composer size');
 {
-  ok(src.includes("el().classList.toggle('large', isNarrow() || wantsLarge())"),
+  ok(src.includes('setSize(isNarrow() ? 1 : storedSize())'),
     'open() honours the remembered size, or forces large on a narrow screen');
   ok(/if \(isNarrow\(\)\) return;\s*\n\s*try \{ localStorage\.setItem\(COMPOSE_LARGE_KEY/.test(src),
     'a phone never STORES a size — it is always large there, so storing "small" would store an answer that screen is never asked');

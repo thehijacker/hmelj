@@ -1231,7 +1231,26 @@ body.is-offline .icon-btn[disabled] { opacity: .45; }
    :not(.minimized) so a minimized (title-bar-only) window doesn't visually
    widen just because Large was toggled underneath it. */
 .compose-window.large:not(.minimized) {
-  width: 900px; max-width: calc(100vw - 48px); max-height: 92vh;
+  width: 900px; max-width: calc(100vw - 48px);
+}
+/* As tall as the normal size would be for the same message
+   (compose.js#matchNormalHeight), with the message taking the height its wider
+   lines no longer need. min() because a min-height beats the max-height. */
+@media (min-width: 901px) {
+  .compose-window.large:not(.max):not(.minimized) { min-height: min(var(--compose-normal-h, 0px), 82vh); }
+  .compose-window.large:not(.minimized) .compose-body { flex: 1 1 auto; min-height: 0; }
+  .compose-window.large:not(.minimized) .compose-editor,
+  .compose-window.large:not(.minimized) .compose-editor-plain { flex: 1 1 auto; }
+  .compose-window.large:not(.minimized) .compose-footer { flex: 0 0 auto; }
+}
+/* Desktop "maximize", the step after enlarge: the whole window but a margin,
+   with the message taking whatever height the rows around it leave. A phone's
+   enlarged composer is full page already, hence the media query. */
+@media (min-width: 901px) {
+  .compose-window.max:not(.minimized) {
+    top: 16px; right: 16px; bottom: 16px; left: 16px;
+    width: auto; max-width: none; max-height: none; border-radius: 10px;
+  }
 }
 .compose-titlebar {
   display: flex; align-items: center; gap: 6px;
