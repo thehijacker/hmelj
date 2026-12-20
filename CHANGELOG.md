@@ -15,6 +15,10 @@ set when the release is tagged — entries are never given one in advance.
 
 ### Pasting or dropping an image into a message asks whether to insert it in the text or attach it
 
+### Images in a signature arrive as inline images instead of being dropped by Gmail and Outlook
+
+### SMTP on port 587 requires STARTTLS, and a mail server that does not answer fails within seconds instead of minutes
+
 ### Spell check: a message in a language Hmelj has no dictionary for is left to the browser's spell checker instead of being underlined throughout (#22)
 
 ### Translations: search box help, printed message headers and many server messages were still in English

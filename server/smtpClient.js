@@ -1,6 +1,8 @@
+import { createHash } from 'crypto';
 import nodemailer from 'nodemailer';
 import addressparser from 'nodemailer/lib/addressparser';
 import { config } from './config.js';
+import { smtpConnection } from './smtpConnection.js';
 import { store } from './store.js';
 import { appendMessage } from './mailClient.js';
 import { sendRaw as ewsSendRaw } from './ewsClient.js';
@@ -118,9 +120,7 @@ async function transporter(acc, ownerUser) {
     }
     : { user: acc.smtp.user, pass: acc.smtp.pass };
   return nodemailer.createTransport({
-    host: acc.smtp.host,
-    port: acc.smtp.port,
-    secure: acc.smtp.secure,
+    ...smtpConnection(acc.smtp.host, acc.smtp.port, acc.smtp.secure),
     auth,
     tls: { rejectUnauthorized: acc.imap.tlsRejectUnauthorized },
   });
@@ -371,6 +371,8 @@ export function lockDown(mail) {
   if (mail.attachments != null && !Array.isArray(mail.attachments)) {
     throw Object.assign(new Error('Attachments must be a list'), { status: 400 });
   }
+  const embedded = embedDataImages(mail.html);
+  if (embedded) mail = { ...mail, html: embedded.html, attachments: [...(mail.attachments || []), ...embedded.attachments] };
   const attachments = (mail.attachments || []).map((a) => {
     if (!isBody(a?.content)) throw Object.assign(new Error('An attachment has no usable content'), { status: 400 });
     const str = (v) => (v == null ? undefined : String(v));
@@ -387,6 +389,38 @@ export function lockDown(mail) {
     disableFileAccess: true,
     disableUrlAccess: true,
   };
+}
+
+/**
+ * `<img src="data:image/…;base64,…">` in the HTML, as an inline attachment.
+ *
+ * An image put into a SIGNATURE (Settings › Signatures) is stored as a data:
+ * URL, and went out as one. Gmail, Outlook and most webmail drop those, so the
+ * recipient saw a broken image. Here, on the way out, each becomes a part with a
+ * Content-ID and the src becomes cid: — what the composer already does for an
+ * image pasted into the message itself.
+ *
+ * Done here rather than with nodemailer's attachDataUrls, which only the SMTP
+ * transport runs: drafts, the Sent copy, EWS, Graph and JMAP are all built by
+ * MailComposer directly (buildRaw). Identical images share one part, so a
+ * signature quoted three times down a thread is attached once.
+ */
+const DATA_IMG_RE = /(<img\b[^<>]{0,1024}?\ssrc\s{0,20}=\s{0,20}["']?)data:(image\/[a-z0-9.+-]{1,64});base64,([a-z0-9+/=\s]+)/gi;
+const IMG_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg' };
+export function embedDataImages(html) {
+  if (typeof html !== 'string' || !html.includes('data:image/')) return null;
+  const byCid = new Map();
+  const out = html.replace(DATA_IMG_RE, (match, prefix, type, b64) => {
+    const content = Buffer.from(b64.replace(/\s+/g, ''), 'base64');
+    if (!content.length) return match;
+    const cid = `${createHash('sha256').update(content).digest('hex').slice(0, 24)}@hmelj`;
+    if (!byCid.has(cid)) {
+      const ext = IMG_EXT[type.toLowerCase()] || type.split('/')[1].replace(/[^a-z0-9]/gi, '').slice(0, 8) || 'img';
+      byCid.set(cid, { filename: `image-${byCid.size + 1}.${ext}`, content, contentType: type.toLowerCase(), cid });
+    }
+    return `${prefix}cid:${cid}`;
+  });
+  return byCid.size ? { html: out, attachments: [...byCid.values()] } : null;
 }
 
 /** The same rule, checked on the compose payload itself — for /api/send, where

@@ -15,6 +15,7 @@ import path from 'path';
 import crypto from 'crypto';
 import { ImapFlow } from 'imapflow';
 import nodemailer from 'nodemailer';
+import { smtpConnection } from './smtpConnection.js';
 import { config } from './config.js';
 import { currentUser, listUsers, userKey } from './session.js';
 import * as accountOverrides from './accountOverrides.js';
@@ -1284,9 +1285,11 @@ export async function testConnection(input) {
   const smtpIn = d ? { host: d.smtpHost, port: d.smtpPort, secure: d.smtpSecure } : (input.smtp || {});
   const sameSmtp = smtpIn.sameServer ? sameServerSmtp(imapIn) : null;
   const smtp = nodemailer.createTransport({
-    host: sameSmtp ? sameSmtp.host : (smtpIn.host || imapIn.host),
-    port: sameSmtp ? sameSmtp.port : (+smtpIn.port || 465),
-    secure: sameSmtp ? sameSmtp.secure : (smtpIn.secure !== false),
+    ...smtpConnection(
+      sameSmtp ? sameSmtp.host : (smtpIn.host || imapIn.host),
+      sameSmtp ? sameSmtp.port : (+smtpIn.port || 465),
+      sameSmtp ? sameSmtp.secure : (smtpIn.secure !== false),
+    ),
     auth: accessToken
       // nodemailer needs type:'OAuth2' spelled out (unlike imapflow, which
       // infers it) and, given an accessToken, will not try to mint one itself.
