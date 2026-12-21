@@ -2828,7 +2828,8 @@ label:has(> .set-help) .set-help { margin-left: auto; }
 body .hm-datetime input:not([type="checkbox"]):not([type="radio"]) { min-width: 0; }
 body .hm-datetime input[type="date"] { flex: 1 1 auto; width: auto; }
 body .hm-datetime input[data-hm-time] { flex: 0 0 8em; width: 8em; }
-input[data-hm-time].invalid { border-color: var(--danger); outline-color: var(--danger); }
+/* Repeats the attribute to outrank `.dialog input:not(…):not(…)` and `.card input…`. */
+html body input[data-hm-time][data-hm-time].invalid { border-color: var(--danger); outline-color: var(--danger); }
 
 /* The "which of these collections do you want?" list — a Google account brings
    back a dozen, several of them with long shared-calendar names, so the rows

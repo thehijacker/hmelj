@@ -89,6 +89,30 @@ const TimeField = (() => {
     el.setAttribute('aria-invalid', String(t === null));
     if (t) el.value = format(t);
   });
+  // A dialog's OK (button or Enter) with a time it cannot read stays open, the
+  // field marked and focused. Without this the caller's "not a valid date"
+  // toast came AFTER the dialog had closed — and in the event editor that
+  // threw away the title, the attendees and the notes over one typo. Capture
+  // phase on the document, so it runs before dialog.js's own handlers.
+  const blockBadTime = (e) => {
+    const modal = e.target?.closest?.('.dialog');
+    if (!modal) return;
+    const isOk = e.type === 'click'
+      ? !!e.target.closest('.dialog-buttons [data-value="ok"]')
+      : e.key === 'Enter' && e.target.tagName !== 'TEXTAREA' && !e.target.closest('.dialog-buttons');
+    if (!isOk) return;
+    const bad = [...modal.querySelectorAll('input[data-hm-time]')]
+      .find((el) => !el.hidden && !el.disabled && parse(el.value) === null);
+    if (!bad) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    bad.classList.add('invalid');
+    bad.setAttribute('aria-invalid', 'true');
+    bad.focus();
+    bad.select?.();
+  };
+  document.addEventListener('click', blockBadTime, true);
+  document.addEventListener('keydown', blockBadTime, true);
   document.addEventListener('input', (e) => {
     if (e.target?.matches?.('input[data-hm-time].invalid') && parse(e.target.value) !== null) {
       e.target.classList.remove('invalid');

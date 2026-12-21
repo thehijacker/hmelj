@@ -53,6 +53,21 @@ console.log('\nleaving the field rewrites it, or marks it');
   ok(el.value === '29:99' && cls.has('invalid'), 'nonsense is left as typed and marked');
 }
 
+console.log('\na dialog does not close on a time it cannot read');
+{
+  const mk = (value, extra = {}) => ({ value, hidden: false, disabled: false, classList: { add() {} }, setAttribute() {}, focus() {}, select() {}, ...extra });
+  const press = (fields, ev = {}) => {
+    const modal = { querySelectorAll: () => fields };
+    let stopped = false;
+    listeners.click({ type: 'click', target: { closest: (s) => (s === '.dialog' ? modal : s.includes('[data-value="ok"]') ? {} : null) },
+      preventDefault() {}, stopImmediatePropagation() { stopped = true; }, ...ev });
+    return stopped;
+  };
+  ok(press([mk('25:00')]), 'OK with "25:00" is held back');
+  ok(!press([mk('14:30'), mk('')]), 'a readable or empty time lets it through');
+  ok(!press([mk('zz', { hidden: true })]), 'a hidden field (all-day event) does not count');
+}
+
 console.log('\na date and a time, read as one instant');
 {
   const html = T.dateTimeHtml('x', new Date(2026, 11, 24, 18, 5).getTime());

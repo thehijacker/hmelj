@@ -1653,7 +1653,7 @@
     "Admin only": "Samo za skrbnike",
     "Start the setup again": "Nastavitev začnite znova",
     "That password is not right": "Geslo ni pravilno",
-    "Two-factor authentication is not on": "Dvostopenjsko preverjanje ni vklopljeno",
+    "Two-factor authentication is not on": "Preverjanje v dveh korakih ni vklopljeno",
     "Not a shared account you have access to": "To ni deljen račun, do katerega imate dostop",
     "No dictionaries available": "Na voljo ni nobenega slovarja",
     "No such contact": "Ta stik ne obstaja",

@@ -3527,6 +3527,9 @@ const Settings = (() => {
     const acctEditorEl = document.getElementById('sch-account-editor');
     wireScheduleEditorUI(acctEditorEl);
     acctEditorEl.addEventListener('change', async () => {
+      // Saved on every change, so a half-typed or mistyped time would go out as
+      // the 08:00/18:00 fallback. Wait until it reads; the field is marked red.
+      if ([...acctEditorEl.querySelectorAll('input[data-hm-time]')].some((el) => !el.disabled && TimeField.read(el) === null)) return;
       const value = readScheduleEditorValue(acctEditorEl);
       account.notificationSchedule = value;
       try { await API.patchAccount(account.id, { notificationSchedule: value }); toast('Saved'); }

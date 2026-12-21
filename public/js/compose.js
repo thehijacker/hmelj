@@ -2842,6 +2842,9 @@ const Compose = (() => {
                : 'Your server has to be running then — if it is not, the message goes out as soon as it is back.')}</div>`,
             { okLabel: I18n.t(snoozing ? 'Snooze' : 'Schedule'), getValue: (r) => TimeField.readDateTime('pick-at', r) ?? 'empty' },
           );
+          // NaN is falsy, so the bad-input case is checked BEFORE the
+          // cancelled one — otherwise "29:99" closed the picker without a word.
+          if (Number.isNaN(value)) { toast(I18n.t('That is not a valid date')); return done(null); }
           if (!value || value === 'empty') return done(null); // cancelled, or the picker left empty
           const at = value;
           if (!Number.isFinite(at)) { toast(I18n.t('That is not a valid date')); return done(null); }

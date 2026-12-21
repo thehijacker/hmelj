@@ -1653,7 +1653,7 @@
     "Admin only": "Réservé aux administrateurs",
     "Start the setup again": "Recommencez la configuration",
     "That password is not right": "Ce mot de passe est incorrect",
-    "Two-factor authentication is not on": "L'authentification à deux facteurs n'est pas activée",
+    "Two-factor authentication is not on": "La validation en deux étapes n'est pas activée",
     "Not a shared account you have access to": "Ce n'est pas un compte partagé auquel vous avez accès",
     "No dictionaries available": "Aucun dictionnaire disponible",
     "No such contact": "Ce contact n'existe pas",
