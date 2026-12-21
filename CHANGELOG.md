@@ -21,6 +21,8 @@ set when the release is tagged — entries are never given one in advance.
 
 ### Times in Send later, snooze, out-of-office, the notification schedule and events follow the 12/24-hour setting
 
+### Dark theme: text on a coloured label inside an email (a date badge, say) stays readable instead of turning light on light
+
 ### Spell check: a message in a language Hmelj has no dictionary for is left to the browser's spell checker instead of being underlined throughout (#22)
 
 ### Translations: search box help, printed message headers and many server messages were still in English

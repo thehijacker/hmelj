@@ -521,9 +521,25 @@ img.blocked-image{border:1px dashed ${dim};padding:8px;color:${dim};box-sizing:b
       if (!el.firstChild || !hasOwnText(el)) continue;
       var color = parseColor(getComputedStyle(el).color);
       if (!color || color.a === 0) continue;
-      if (contrastRatio(color, effectiveBg(el)) >= 4.5) continue;
+      var under = effectiveBg(el);
+      var own = contrastRatio(color, under);
+      if (own >= 4.5) continue;
       var inLink = el.closest && el.closest('a[href]');
-      el.style.setProperty('color', inLink ? ${JSON.stringify(link)} : ${JSON.stringify(fg)}, 'important');
+      var pick = inLink ? ${JSON.stringify(link)} : ${JSON.stringify(fg)};
+      // The theme colour is only an improvement over a background the THEME
+      // painted. Text on a background the message kept for itself (the pass
+      // above leaves one alone when removing it would hurt) can be worse off
+      // with it: a light-orange date badge with dark-orange text, in the dark
+      // theme, got the theme's light grey — light on light, gone. So: the
+      // better of the two against what is really behind the text, and if even
+      // that is poor, the theme's background colour, which is the opposite end.
+      var best = contrastRatio(parseColor(pick) || color, under);
+      if (own >= best) { pick = null; best = own; }
+      if (best < 3) {
+        var opposite = parseColor(${JSON.stringify(bg)});
+        if (contrastRatio(opposite, under) > best) pick = ${JSON.stringify(bg)};
+      }
+      if (pick) el.style.setProperty('color', pick, 'important');
     }
   }
   document.addEventListener('click', function (e) {
