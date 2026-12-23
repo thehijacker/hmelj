@@ -7,7 +7,9 @@ manual work, the minor when features are added, the patch for fixes.
 Work that has not been released yet collects under **Unreleased**. The version number is
 set when the release is tagged — entries are never given one in advance.
 
-## Unreleased
+## 1.4.0 — 2026-12-23
+
+### Security: one-click unsubscribe re-checks every redirect and what each address resolves to, so a crafted email cannot make the server POST into your own network
 
 ### Unread first: lists unread mail above read mail, from the button above the list or Settings › General (#19)
 
@@ -20,8 +22,6 @@ set when the release is tagged — entries are never given one in advance.
 ### SMTP on port 587 requires STARTTLS, and a mail server that does not answer fails within seconds instead of minutes
 
 ### Times in Send later, snooze, out-of-office, the notification schedule and events follow the 12/24-hour setting
-
-### Security: one-click unsubscribe re-checks every redirect and what each address resolves to, so a crafted email cannot make the server POST into your own network
 
 ### Dark theme: text on a coloured label inside an email (a date badge, say) stays readable instead of turning light on light
 
