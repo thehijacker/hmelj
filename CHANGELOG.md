@@ -7,6 +7,12 @@ manual work, the minor when features are added, the patch for fixes.
 Work that has not been released yet collects under **Unreleased**. The version number is
 set when the release is tagged — entries are never given one in advance.
 
+## Unreleased
+
+### Replying to an email that carries its own stylesheet no longer changes the font of the whole Hmelj page
+
+### No "sender's name does not match" warning when the name is only a mailbox, such as "info"
+
 ## 1.4.0 — 2026-12-23
 
 ### Security: one-click unsubscribe re-checks every redirect and what each address resolves to, so a crafted email cannot make the server POST into your own network

@@ -210,14 +210,28 @@ export function readAuthResults(headerLines, { authservId = '' } = {}) {
  *     "IT" collide by accident, and a false alarm here teaches people to ignore
  *     the real one.
  */
+/**
+ * A "name" that only repeats the mailbox part of its own address — `info
+ * <info@uc.surf>`, or a contact saved as "info" for info@fizian.si. That
+ * names a mailbox, not a person, and two unrelated companies both writing
+ * "info" is not one impersonating the other; flagging it put a red banner on
+ * ordinary mail. A real impersonation wears a person's or a company's name.
+ */
+export function isMailboxName(name, address) {
+  const local = String(address || '').split('@')[0].trim().toLowerCase();
+  return !!local && String(name || '').trim().toLowerCase() === local;
+}
+
 export function spoofedDisplayName({ name, address }, known) {
   const shown = String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
   const addr = String(address || '').trim().toLowerCase();
   if (shown.length < 4 || !addr || shown.includes('@')) return null;
+  if (isMailboxName(shown, addr)) return null;
   for (const c of known || []) {
     const cname = String(c?.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
     const cmail = String(c?.email || '').trim().toLowerCase();
     if (!cname || !cmail || cname !== shown) continue;
+    if (isMailboxName(cname, cmail)) continue;
     if (cmail !== addr) return cmail;
   }
   return null;

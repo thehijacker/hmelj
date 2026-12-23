@@ -117,5 +117,15 @@ ok(spoofedDisplayName({ name: 'andrej@example.com', address: 'evil@x.test' }, bo
 ok(spoofedDisplayName({ name: 'Andrej Kralj', address: '' }, book) === null, 'no address, no claim');
 ok(spoofedDisplayName({ name: 'Andrej Kralj', address: 'x@y.z' }, []) === null, 'and an empty address book flags nothing');
 
+const book2 = [...book, { name: 'info', email: 'info@fizian.si' }, { name: 'Fizian', email: 'info@fizian.si' }];
+ok(spoofedDisplayName({ name: 'info', address: 'info@uc.surf' }, book2) === null,
+  'two companies both calling their mailbox "info" is not one impersonating the other');
+ok(spoofedDisplayName({ name: 'info', address: 'attacker@x.test' }, book2) === null,
+  'nor is a contact whose only name is its own mailbox a name anyone can wear');
+ok(spoofedDisplayName({ name: 'Fizian', address: 'info@evil.test' }, book2) === 'info@fizian.si',
+  'but the company name on a strange address still is');
+ok(spoofedDisplayName({ name: 'Andrej Kralj', address: 'andrej.kralj@x.test' }, book2) === 'andrej@example.com',
+  'and a person\'s name is never mistaken for a mailbox');
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

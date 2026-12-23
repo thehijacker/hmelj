@@ -6752,6 +6752,10 @@ function authSpoofCheck(from) {
   // normal case here — sees their OWN sent mail flagged otherwise, and a
   // warning that fires on your own reply is worse than no warning at all.
   if (isOwnAddress(addr)) return null;
+  // A name that only repeats its own mailbox ("info" <info@…>) names a mailbox,
+  // not anyone — see authResults.js#isMailboxName, on both sides of the match.
+  const mailboxName = (n, a) => { const l = String(a || '').split('@')[0]; return !!l && n === l; };
+  if (mailboxName(shown, addr)) return null;
   // Addresses the user has said to leave alone. A ticketing system — Jira, a
   // service desk, a CRM — sends as `Whoever Touched The Ticket
   // <service-desk@firma.si>`, which is character for character the shape this
@@ -6767,6 +6771,7 @@ function authSpoofCheck(from) {
     const cname = String(c?.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
     const cmail = String(c?.email || '').trim().toLowerCase();
     if (!cname || !cmail || cname !== shown) continue;
+    if (mailboxName(cname, cmail)) continue;
     if (cmail === addr) return null; // known at this very address — nothing to say
     known.push(cmail);
   }

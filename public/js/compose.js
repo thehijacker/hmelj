@@ -392,8 +392,36 @@ const Compose = (() => {
     if (on) growRecipients();
   }
 
+  /**
+   * Keeps a message's own stylesheet inside that message.
+   *
+   * The editor is a contenteditable in the APP's document, not a frame, so a
+   * `<style>` that rides in with a quoted original applies to all of Hmelj: a
+   * reply to mail whose CSS said `body { font: … "Spaceship Sans"; overflow-y:
+   * hidden }` changed the font of the whole page, and close() only hides the
+   * window, so it stayed that way after sending. Each <style> is wrapped in a
+   * prelude-less `@scope { }`, which confines its rules to the element holding
+   * the <style> (the quote) — `body` then matches nothing, class rules still
+   * dress the quoted mail. A browser without @scope drops the block, which is
+   * the safe failure; so does a recipient's client, where the reply is no
+   * longer restyled by the quote's CSS either. `@import` cannot live inside
+   * @scope, so a quoted stylesheet can no longer fetch anything. Elements that
+   * act on the whole document wherever they sit are removed outright.
+   */
+  function containStyles(html) {
+    if (!html || !/<(style|link|meta|base|script)\b/i.test(html)) return html;
+    const t = document.createElement('template');
+    t.innerHTML = html;
+    for (const n of t.content.querySelectorAll('link, meta, base, script, title')) n.remove();
+    for (const s of t.content.querySelectorAll('style')) {
+      const css = s.textContent || '';
+      if (!/^\s*@scope\s*\{/.test(css)) s.textContent = `@scope {\n${css}\n}`;
+    }
+    return t.innerHTML;
+  }
+
   function setBodyHtml(html) {
-    document.getElementById('c-editor').innerHTML = html;
+    document.getElementById('c-editor').innerHTML = containStyles(html);
   }
   function getBody() {
     if (isPlain()) {
@@ -650,13 +678,13 @@ const Compose = (() => {
       const inBody = sel?.rangeCount && host.contains(sel.getRangeAt(0).commonAncestorContainer);
       if (inBody) {
         ed.focus();
-        document.execCommand('insertHTML', false, t.html || '');
+        document.execCommand('insertHTML', false, containStyles(t.html || ''));
       } else {
         // Before the signature if there is one, so a template never lands under
         // the sign-off.
         const sig = host.querySelector(`:scope > .${SIGNATURE_WRAP}`);
         const frag = document.createElement('div');
-        frag.innerHTML = t.html || '';
+        frag.innerHTML = containStyles(t.html || '');
         if (sig) sig.insertAdjacentHTML('beforebegin', frag.innerHTML);
         else host.insertAdjacentHTML('beforeend', frag.innerHTML);
       }
