@@ -24,8 +24,104 @@
 // threading.js, and it is what makes the parsing testable (see
 // test/unsubscribe-test.mjs).
 
-/** Hosts a server-side POST must never be talked into reaching. */
-const PRIVATE_HOST = /^(localhost|.*\.local|.*\.internal|\[?::1\]?|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/i;
+/* ── Where a server-side POST must never go ─────────────────────────────────
+ *
+ * Address RANGES, not a regex over the text: the regex this replaced let
+ * 0.0.0.0, [::], [::ffff:127.0.0.1] (IPv4-mapped — the URL parser even
+ * rewrites it to [::ffff:7f00:1]), 100.64.0.0/10, fe80::/10 and fc00::/7
+ * through. The URL parser already normalises the odd IPv4 spellings (127.1,
+ * 0x7f000001, 2130706433 all arrive as 127.0.0.1), so dotted-decimal is the only
+ * IPv4 form to read. Anything that LOOKS like an IP but cannot be read is
+ * treated as private: failing closed costs one unsubscribe, failing open is
+ * the bug. The same test is applied to what a name RESOLVES to, at connect time
+ * (unsubscribePost.js), because a public name can point anywhere. */
+
+function parseIPv4(s) {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(s);
+  if (!m) return null;
+  const o = m.slice(1).map(Number);
+  return o.every((n) => n <= 255) ? o : null;
+}
+
+function privateIPv4([a, b, c]) {
+  return a === 0 || a === 10 || a === 127 || a >= 224 // this network, private, loopback, multicast + reserved
+    || (a === 100 && b >= 64 && b <= 127) // carrier-grade NAT
+    || (a === 169 && b === 254) // link-local, cloud metadata
+    || (a === 172 && b >= 16 && b <= 31)
+    || (a === 192 && b === 168)
+    || (a === 192 && b === 0 && (c === 0 || c === 2)) // IETF assignments, documentation
+    || (a === 198 && (b === 18 || b === 19)) // benchmarking
+    || (a === 198 && b === 51 && c === 100) || (a === 203 && b === 0 && c === 113); // documentation
+}
+
+/** Eight 16-bit groups, or null. Accepts '::' and a dotted IPv4 tail. */
+function parseIPv6(raw) {
+  const s = raw.toLowerCase().split('%')[0];
+  const halves = s.split('::');
+  if (halves.length > 2) return null;
+  const read = (part) => {
+    if (!part) return [];
+    const out = [];
+    const items = part.split(':');
+    for (let i = 0; i < items.length; i++) {
+      if (i === items.length - 1 && items[i].includes('.')) {
+        const v4 = parseIPv4(items[i]);
+        if (!v4) return null;
+        out.push((v4[0] << 8) | v4[1], (v4[2] << 8) | v4[3]);
+      } else if (/^[0-9a-f]{1,4}$/.test(items[i])) out.push(parseInt(items[i], 16));
+      else return null;
+    }
+    return out;
+  };
+  const head = read(halves[0]);
+  const tail = halves.length === 2 ? read(halves[1]) : [];
+  if (!head || !tail) return null;
+  if (halves.length === 1) return head.length === 8 ? head : null;
+  if (head.length + tail.length > 7) return null;
+  return [...head, ...Array(8 - head.length - tail.length).fill(0), ...tail];
+}
+
+function privateIPv6(g) {
+  const v4 = (hi, lo) => privateIPv4([hi >> 8, hi & 255, lo >> 8, lo & 255]);
+  const zeros = (n) => g.slice(0, n).every((x) => x === 0);
+  if (zeros(8) || (zeros(7) && g[7] === 1)) return true; // :: and ::1
+  if (zeros(5) && g[5] === 0xffff) return v4(g[6], g[7]); // ::ffff:a.b.c.d, IPv4-mapped
+  if (zeros(6)) return true; // ::a.b.c.d, the deprecated IPv4-compatible form
+  if (g[0] === 0x64 && g[1] === 0xff9b) return g[2] !== 0 || v4(g[6], g[7]); // NAT64
+  if (g[0] === 0x2002) return v4(g[1], g[2]); // 6to4 carries an IPv4 address
+  if (g[0] === 0x2001 && g[1] < 0x200) return true; // 2001::/23 IETF, Teredo included
+  if (g[0] === 0x2001 && g[1] === 0xdb8) return true; // documentation
+  if (g[0] === 0x100 && zeros(4)) return true; // 100::/64 discard
+  return (g[0] & 0xfe00) === 0xfc00 // unique local
+    || (g[0] & 0xffc0) === 0xfe80 || (g[0] & 0xffc0) === 0xfec0 // link-local, old site-local
+    || (g[0] & 0xff00) === 0xff00; // multicast
+}
+
+/** An IP address (no brackets) this server must not be sent to. Not an IP at
+ *  all counts as private too — callers ask this about resolved addresses. */
+export function isPrivateIP(ip) {
+  const s = String(ip || '');
+  if (s.includes(':')) {
+    const g = parseIPv6(s);
+    return !g || privateIPv6(g);
+  }
+  const v4 = parseIPv4(s);
+  return !v4 || privateIPv4(v4);
+}
+
+/** A URL hostname (as `new URL().hostname` gives it) that is private on its
+ *  face. A name that passes still has to RESOLVE somewhere public. A name with
+ *  no dot is refused too: "router" or "nas" is resolved through the server's
+ *  own search domain, i.e. inside its network. */
+export function isPrivateHost(hostname) {
+  const h = String(hostname || '').toLowerCase().replace(/\.$/, '');
+  if (!h) return true;
+  if (h.startsWith('[')) return h.endsWith(']') ? isPrivateIP(h.slice(1, -1)) : true;
+  if (h.includes(':')) return isPrivateIP(h);
+  if (/^[\d.]+$/.test(h)) return isPrivateIP(h); // all digits and dots: an address, readable or not
+  if (!h.includes('.')) return true;
+  return /(^|\.)(localhost|local|internal|lan|home\.arpa)$/.test(h);
+}
 
 /**
  * Is this a URL the SERVER may POST to on the user's behalf?
@@ -33,17 +129,17 @@ const PRIVATE_HOST = /^(localhost|.*\.local|.*\.internal|\[?::1\]?|127\.|10\.|19
  * The one-click flow is the only thing in Hmelj that makes an outbound HTTP
  * request to an address chosen by a message, so it gets the strictest reading:
  * https only (a plaintext unsubscribe carries an identifying token in the
- * clear), and never a host that resolves into this machine's own network —
- * otherwise a crafted newsletter could use the mail server as a proxy into
- * whatever it can reach. Hostname-based, so it does not stop a public name
- * deliberately pointed at a private address; the same check is worth having
- * regardless, and anything stricter needs DNS resolution at request time.
+ * clear), and never a host inside this machine's own network — otherwise a
+ * crafted newsletter could use the mail server as a proxy into whatever it can
+ * reach. This is the check on the URL as written; unsubscribePost.js repeats
+ * it on every redirect and checks what each name resolves to.
  */
 export function isSafePostTarget(url) {
   let u;
   try { u = new URL(url); } catch { return false; }
   if (u.protocol !== 'https:') return false;
-  return !PRIVATE_HOST.test(u.hostname);
+  if (u.username || u.password) return false;
+  return !isPrivateHost(u.hostname);
 }
 
 /** `mailto:` target split into what actually has to be sent. */

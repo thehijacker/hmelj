@@ -15,7 +15,8 @@ import * as imap from './mailClient.js';
 import { sendMail, buildRaw, resolveIdentityAndAccount, sendRawMessage, assertComposePayload } from './smtpClient.js';
 import { buildMdn, receiptAddressOf } from './readReceipt.js';
 import { collapseQuotedHtml, anchorsIn } from './quoteCollapse.js';
-import { isSafePostTarget, parseMailto, pickUnsubscribeAnchor, ONE_CLICK_BODY } from './unsubscribe.js';
+import { parseMailto, pickUnsubscribeAnchor } from './unsubscribe.js';
+import { postOneClick } from './unsubscribePost.js';
 import { BOX_FOLDER, isBox, HOME_FALLBACK, noteOrigins, recallOrigin, dropOrigins, planReturn, originKey } from './refile.js';
 import { isActionable } from './icalendar.js';
 import { createByteLru, attachmentKey, etagFor, etagMatches } from './attachmentCache.js';
@@ -4045,19 +4046,20 @@ app.post('/api/message/:folder/:uid/unsubscribe', wrap(async (req, res) => {
   if (info.method === 'post') {
     // Re-checked rather than trusted from the parse: this is the one outbound
     // request in the app whose address comes out of a message.
-    if (!isSafePostTarget(info.http)) return res.status(400).json({ error: 'Unsubscribe address refused' });
-    const r = await fetch(info.http, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: ONE_CLICK_BODY,
-      redirect: 'follow',
-      signal: AbortSignal.timeout(15000),
-    });
+    // Every hop is re-checked and every name's resolved address too — see
+    // unsubscribePost.js for why fetch() with redirect:'follow' was not enough.
+    let r;
+    try {
+      r = await postOneClick(info.http);
+    } catch (e) {
+      if (e.refused) return res.status(400).json({ error: 'Unsubscribe address refused' });
+      throw e;
+    }
     // A 2xx is the sender saying it is done. Anything else is reported as-is
     // rather than dressed up: "unsubscribed" when nothing happened is worse
     // than an error, because nobody checks twice.
-    if (!r.ok) return res.status(502).json({ error: `The sender's server answered ${r.status}` });
-    return done('post', new URL(info.http).hostname, { status: r.status, url: info.http });
+    if (r.status < 200 || r.status >= 300) return res.status(502).json({ error: `The sender's server answered ${r.status}` });
+    return done('post', new URL(info.http).hostname, { status: r.status, url: r.url });
   }
 
   if (info.method === 'mail') {

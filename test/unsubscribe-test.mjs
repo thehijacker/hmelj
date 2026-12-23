@@ -9,7 +9,7 @@
 // one purpose.
 //
 //   node test/unsubscribe-test.mjs
-import { parseListUnsubscribe, parseMailto, isSafePostTarget, ONE_CLICK_BODY } from '../server/unsubscribe.js';
+import { parseListUnsubscribe, parseMailto, isSafePostTarget, isPrivateIP, ONE_CLICK_BODY } from '../server/unsubscribe.js';
 
 let pass = 0, fail = 0;
 const ok = (c, m, e = '') => { if (c) { pass++; console.log('  ✓ ' + m); } else { fail++; console.log('  ✗ ' + m + (e ? ' — ' + e : '')); } };
@@ -45,9 +45,22 @@ ok(parseListUnsubscribe('<mailto:notanaddress>') === null, 'a mailto with no add
 console.log('what the server may POST to');
 ok(isSafePostTarget('https://news.example.com/u/1'), 'a public https URL');
 ok(!isSafePostTarget('http://news.example.com/u/1'), 'never plain http — the token travels in the clear');
-for (const host of ['localhost', '127.0.0.1', '10.0.0.5', '192.168.1.5', '172.16.0.3', '169.254.169.254', 'router.local', 'db.internal']) {
+for (const host of ['localhost', '127.0.0.1', '10.0.0.5', '192.168.1.5', '172.16.0.3', '169.254.169.254', 'router.local', 'db.internal',
+  // reported 2026-12-20: these all got past the old regex
+  '0.0.0.0', '[::]', '[::ffff:127.0.0.1]', '[::ffff:169.254.169.254]', '[::ffff:7f00:1]', '[fe80::1]', '[fc00::1]', '[fd12:3456::1]', '100.64.0.1',
+  // spellings the URL parser turns into 127.0.0.1 — kept, so a parser change cannot reopen them
+  '127.1', '0x7f000001', '2130706433', '0177.0.0.1', 'localhost.', 'sub.localhost',
+  // more of the same families
+  '[::1]', '[::127.0.0.1]', '[64:ff9b::7f00:1]', '[2002:7f00:1::]', '[2001:db8::1]', '[ff02::1]', '224.0.0.1', '255.255.255.255',
+  'nas', 'router.lan', 'printer.home.arpa']) {
   ok(!isSafePostTarget(`https://${host}/u`), `never ${host}`);
 }
+for (const host of ['news.example.com', '93.184.216.34', '[2606:2800:220:1:248:1893:25c8:1946]', '[::ffff:93.184.216.34]', 'list.local-news.com']) {
+  ok(isSafePostTarget(`https://${host}/u`), `public: ${host}`);
+}
+ok(!isSafePostTarget('https://user:pw@news.example.com/u'), 'not with credentials in the URL');
+ok(isPrivateIP('not-an-ip') && isPrivateIP('') && isPrivateIP('1:2:3'), 'an address that cannot be read counts as private');
+ok(!isPrivateIP('8.8.8.8') && !isPrivateIP('2001:4860:4860::8888'), 'public addresses are public');
 ok(!isSafePostTarget('not a url'), 'nor anything unparsable');
 const privatePost = parseListUnsubscribe('<https://192.168.1.5/u>', 'List-Unsubscribe=One-Click');
 ok(privatePost.method === 'open' && privatePost.oneClick === false,
