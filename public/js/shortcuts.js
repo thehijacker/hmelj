@@ -120,29 +120,47 @@ const Shortcuts = (() => {
     }
   }
 
+  // Rows a shortcut is acting on that may be about to leave the list, each with
+  // the rows to fall back to, nearest first. See advancePastGone().
+  const leaving = new Set();
+
   /** Acts on the cursor row, then advances — the reason a keyboard user can
    *  clear a run of mail without ever looking at the list. */
   async function actOnCursor(fn, { advance = true } = {}) {
     const m = current();
     if (!m) return;
-    // Worked out BEFORE acting, while the row is still in the list, but only
-    // applied AFTER: Delete asks first, and moving the outline to the next row
-    // while "Delete this message?" is on screen made it look as if THAT row
-    // was about to go. And if the answer is Cancel the row is still there, so
-    // the cursor has nowhere to move.
-    let next = null;
-    if (advance) {
-      const all = rows();
-      const at = all.findIndex((x) => rowKey(x) === rowKey(m));
-      next = all[at + 1] || all[at - 1] || null;
-    }
-    try { await fn(m); } catch (err) { console.error(err); return; }
-    if (!next) return;
-    const still = rows();
-    if (still.some((x) => rowKey(x) === rowKey(m))) return; // cancelled, or the action keeps the row
-    if (!still.some((x) => rowKey(x) === rowKey(next))) return;
-    state.cursorKey = rowKey(next);
+    if (!advance) { await fn(m); return; }
+    // Worked out BEFORE acting, while the row still has neighbours, but only
+    // applied once it has left the list: Delete asks first, and moving the
+    // outline while "Delete this message?" is on screen made it look as if the
+    // next row was the one about to go.
+    const keys = rows().map(rowKey);
+    const at = keys.indexOf(rowKey(m));
+    const entry = { key: rowKey(m), next: [...keys.slice(at + 1), ...keys.slice(0, at).reverse()] };
+    // current() may have fallen back to this row without the cursor being on it.
+    state.cursorKey = entry.key;
     paintCursor();
+    leaving.add(entry);
+    try { await fn(m); } finally { leaving.delete(entry); }
+  }
+
+  /**
+   * Moves the cursor off a row that has just left the list.
+   *
+   * Run on every render rather than when the action's promise resolves: the row
+   * goes as soon as the dialog is confirmed, but the promise waits for the
+   * server. In between, the cursor named a missing row and the next key fell
+   * back to the FIRST message. And only if the cursor is still on that row — a
+   * message clicked in the meantime keeps it.
+   */
+  function advancePastGone() {
+    if (!leaving.size) return;
+    const here = new Set(rows().map(rowKey));
+    for (const entry of leaving) {
+      if (state.cursorKey !== entry.key || here.has(entry.key)) continue;
+      const next = entry.next.find((k) => here.has(k));
+      if (next) state.cursorKey = next;
+    }
   }
 
   /* ---------- the map ----------
@@ -275,7 +293,9 @@ const Shortcuts = (() => {
     // Caught so one broken binding cannot wedge the keyboard — but logged
     // loudly, because a silently swallowed throw here is exactly what made a
     // whole broken cursor layer look like "the key does nothing".
-    try { binding.run(); } catch (err) { console.error(`Shortcut "${desc}" failed:`, err); }
+    // Most handlers are async, so a rejection has to be caught as well.
+    const failed = (err) => console.error(`Shortcut "${desc}" failed:`, err);
+    try { Promise.resolve(binding.run()).catch(failed); } catch (err) { failed(err); }
     return true;
   }
 
@@ -290,7 +310,7 @@ const Shortcuts = (() => {
     }
     // The cursor is a class on a row, and the list is rebuilt constantly — put
     // it back after every render rather than making renderList know about it.
-    document.addEventListener('hmelj:list-rendered', paintCursor);
+    document.addEventListener('hmelj:list-rendered', () => { advancePastGone(); paintCursor(); });
   }
 
   return { init, handle, showHelp, paintCursor, BINDINGS };
