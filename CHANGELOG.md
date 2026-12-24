@@ -13,6 +13,8 @@ set when the release is tagged — entries are never given one in advance.
 
 ### No "sender's name does not match" warning when the name is only a mailbox, such as "info"
 
+### Message list: Ctrl+click keeps the open message selected, and the keyboard cursor follows the message you open and moves on correctly after Delete (#21)
+
 ## 1.4.0 — 2026-12-23
 
 ### Security: one-click unsubscribe re-checks every redirect and what each address resolves to, so a crafted email cannot make the server POST into your own network
