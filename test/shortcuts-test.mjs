@@ -27,7 +27,8 @@ const ok = (c, m, e = '') => { if (c) { pass++; console.log('  ✓ ' + m); } els
 // key that disagreed with it would show up in the fixtures below.
 const key = (m) => `${m?.account?.id || ''}\u0000${m?.folder || 'INBOX'}\u0000${m?.uid}`;
 
-function makeCtx({ messages, openUid = null, activeTag = 'BODY', open = {} } = {}) {
+function makeCtx({ messages, openUid = null, activeTag = 'BODY', open = {}, cancelDelete = false } = {}) {
+  messages = [...messages]; // acting on a row removes it, as the real list does
   const calls = { reply: null, forward: null, toggleRead: [], del: [], refile: [], star: 0, snooze: [], compose: 0, help: 0, back: 0, opened: [] };
   const lis = messages.map((m) => ({
     dataset: { key: key(m) },
@@ -37,6 +38,13 @@ function makeCtx({ messages, openUid = null, activeTag = 'BODY', open = {} } = {
     getBoundingClientRect: () => ({ left: 10, bottom: 20 }),
   }));
   const listeners = {};
+  const waiting = [];
+  calls.answer = () => waiting.splice(0).forEach((done) => done());
+  const leaveList = (m) => {
+    messages.splice(messages.indexOf(m), 1);
+    for (const fn of listeners['hmelj:list-rendered'] || []) fn(); // app.js#renderList
+    return new Promise((done) => waiting.push(done));
+  };
   const state = {
     settings: {}, messages, openKey: openUid == null ? null : key({ uid: openUid }), cursorKey: null, currentFolder: 'INBOX',
     openMessage: open.uid ? open : null,
@@ -57,10 +65,18 @@ function makeCtx({ messages, openUid = null, activeTag = 'BODY', open = {} } = {
     rowKey: key,
     rowUnread: (m) => !m.seen,
     quickToggleRead: (m) => calls.toggleRead.push(m.uid),
-    quickDelete: (m) => calls.del.push(m.uid),
-    quickRefile: (m, box) => calls.refile.push([m.uid, box]),
+    // Like app.js: asks first (always yes here unless cancelDelete), takes the
+    // row out of the list and re-renders, and only THEN waits for the server —
+    // which answers when the test calls calls.answer().
+    quickDelete: async (m) => {
+      calls.del.push(m.uid);
+      await null;
+      if (!cancelDelete) await leaveList(m);
+    },
+    // Nothing to confirm: the row is gone before the call returns.
+    quickRefile: async (m, box) => { calls.refile.push([m.uid, box]); await leaveList(m); },
     refileFor: (m, box) => (box === 'archive' ? { folder: 'INBOX' } : null),
-    openMessage: async (m) => { calls.opened.push(m.uid); state.openMessage = { ...m, __folder: 'INBOX' }; },
+    openMessage: async (m) => { calls.opened.push(m.uid); state.cursorKey = key(m); state.openMessage = { ...m, __folder: 'INBOX' }; },
     navCollapseOneLevel: () => { calls.back++; },
     snoozeRow: (m) => calls.snooze.push(m.uid),
     Compose: {
@@ -88,6 +104,9 @@ function makeCtx({ messages, openUid = null, activeTag = 'BODY', open = {} } = {
 }
 
 const MSGS = [{ uid: 1, seen: true, subject: 'one' }, { uid: 2, seen: false, subject: 'two' }, { uid: 3, seen: true, subject: 'three' }];
+
+const FIVE = [1, 2, 3, 4, 5].map((uid) => ({ uid, seen: true }));
+const tick = () => new Promise((r) => setTimeout(r));
 
 console.log('the bug that shipped: acting on a message');
 {
@@ -137,9 +156,60 @@ console.log('\nacting advances, so a run of mail can be cleared without looking'
   fire({ key: 'j' });               // cursor on 1
   fire({ key: 'delete' });
   ok(calls.del.includes(1), 'Del deletes the cursor row');
-  ok(state.cursorKey === key({ uid: 2 }), 'and the cursor moves on');
+  ok(state.cursorKey === key({ uid: 1 }), 'the cursor stays on it while Delete is still asking');
+  await tick();
+  ok(state.cursorKey === key({ uid: 2 }), 'and moves on once it is gone');
   fire({ key: 'e' });
   ok(calls.refile.some(([u, b]) => u === 2 && b === 'archive'), 'e archives');
+  ok(state.cursorKey === key({ uid: 3 }), 'and the cursor moves on from that one too');
+}
+
+console.log('\nDelete again before the server has answered the first one');
+{
+  const { calls, fire, state } = makeCtx({ messages: FIVE });
+  for (let i = 0; i < 3; i++) fire({ key: 'j' }); // cursor on 3
+  fire({ key: 'delete' });
+  await tick();
+  ok(state.cursorKey === key({ uid: 4 }), 'the cursor is on the next message already');
+  fire({ key: 'delete' });
+  await tick();
+  ok(calls.del.join() === '3,4', 'the second Delete takes the next message, not the first in the list', calls.del.join());
+  calls.answer();
+  await tick();
+  ok(state.cursorKey === key({ uid: 5 }), 'and the late answers leave the cursor alone');
+}
+
+console.log('\nanother message is opened before the server has answered');
+{
+  const { ctx, calls, fire, state } = makeCtx({ messages: FIVE });
+  for (let i = 0; i < 3; i++) fire({ key: 'j' }); // cursor on 3
+  fire({ key: 'delete' });
+  await tick();
+  await ctx.openMessage(FIVE[0]); // a click on message 1
+  calls.answer();
+  await tick();
+  ok(state.cursorKey === key({ uid: 1 }), 'the cursor stays on the message just opened');
+  fire({ key: 'delete' });
+  await tick();
+  ok(calls.del.join() === '3,1', 'and the next Delete takes that one', calls.del.join());
+}
+
+console.log('\ndeleting the last row');
+{
+  const { fire, state } = makeCtx({ messages: MSGS });
+  for (let i = 0; i < 3; i++) fire({ key: 'j' });
+  fire({ key: 'delete' });
+  await tick();
+  ok(state.cursorKey === key({ uid: 2 }), 'moves the cursor up to the one before it');
+}
+
+console.log('\na cancelled Delete leaves the cursor where it was');
+{
+  const { fire, state } = makeCtx({ messages: MSGS, cancelDelete: true });
+  fire({ key: 'j' });
+  fire({ key: 'delete' });
+  await tick();
+  ok(state.cursorKey === key({ uid: 1 }), 'still on the row that was not deleted');
 }
 
 console.log('\nkeys that need no message still work with an empty list');

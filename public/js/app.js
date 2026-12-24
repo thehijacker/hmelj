@@ -5515,6 +5515,13 @@ function buildRow(m) {
       // this started from comes back already ticked. It does not clear the set
       // when turning select mode ON, only off.
       for (const k of rowKeys(m)) state.selected.add(k);
+      // The message open in the reading pane is already "selected" as far as
+      // the reader is concerned — Ctrl+clicking a second one means "this one
+      // AS WELL", the way every desktop mail client treats it. Without this
+      // the open message silently dropped out and a Delete took only the
+      // second one.
+      const open = state.openKey != null && renderedRows().find((x) => rowKey(x) === state.openKey);
+      if (open) for (const k of rowKeys(open)) state.selected.add(k);
       setSelectMode(true);
       return;
     }
@@ -6212,6 +6219,10 @@ async function openMessage(m, { stepped = false } = {}) {
   if (s.readingPane === 'off') {
     window.location.hash = `#msg/${encodeURIComponent(msgFolder)}/${encodeURIComponent(m.uid)}`;
   }
+  // The keyboard cursor follows the message just opened. Left where an earlier
+  // j/k or Delete had put it, it stayed outlined on another row, and the next
+  // Delete removed THAT message instead of the one on screen.
+  state.cursorKey = rowKey(m);
   // A message reached by swiping from another (stepMessage) replaces it rather
   // than stacking on it: Back still goes straight to the list, however many
   // messages were swiped through on the way.
