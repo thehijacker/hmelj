@@ -316,8 +316,7 @@ class MainActivity : AppCompatActivity() {
         fun setBackgroundColor(hex: String) {
             runOnUiThread {
                 try {
-                    val color = android.graphics.Color.parseColor(hex)
-                    findViewById<View>(R.id.rootLayout)?.setBackgroundColor(color)
+                    applyNativeBackground(android.graphics.Color.parseColor(hex))
                     getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                         .edit().putString("bg_color", hex).apply()
                 } catch (e: IllegalArgumentException) {
@@ -576,7 +575,7 @@ class MainActivity : AppCompatActivity() {
         // launch, where nothing has been persisted yet.
         getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString("bg_color", null)?.let { hex ->
             try {
-                findViewById<View>(R.id.rootLayout)?.setBackgroundColor(android.graphics.Color.parseColor(hex))
+                applyNativeBackground(android.graphics.Color.parseColor(hex))
             } catch (e: IllegalArgumentException) { /* stale/invalid saved value — ignore */ }
         }
 
@@ -1250,6 +1249,22 @@ class MainActivity : AppCompatActivity() {
     // alternative — injecting --sat/--sab/--sal/--sar CSS vars and letting the page pad
     // itself — is the legacy path above, selected by BuildConfig.NATIVE_SAFE_AREA_INSETS.
     // -------------------------------------------------------------------------
+
+    /**
+     * The theme's background on every native layer that can show through, not just
+     * the root layout. Opening Compose on a phone focuses a field, the keyboard comes
+     * up and setupNativeSafeAreaPadding() shrinks the WebView to fit above it: while
+     * Chromium repaints at the new size, whatever lies under the page shows. That was
+     * the WebView's own default (white) and the window background from the system's
+     * light/dark theme, NOT the app's — a light band swept down the screen and the
+     * strip under the status bar stayed light on a dark theme. Same colour on all
+     * three, so a resize has nothing different to reveal.
+     */
+    private fun applyNativeBackground(color: Int) {
+        findViewById<View>(R.id.rootLayout)?.setBackgroundColor(color)
+        if (::webView.isInitialized) webView.setBackgroundColor(color)
+        window.decorView.setBackgroundColor(color)
+    }
 
     private fun setupNativeSafeAreaPadding() {
         if (!BuildConfig.NATIVE_SAFE_AREA_INSETS) return
