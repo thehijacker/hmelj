@@ -71,6 +71,30 @@ const Dialog = (() => {
         resolve(value);
       };
       const entry = { cancel: () => finish(null) };
+
+      /**
+       * OK, unless the form says it cannot be saved yet.
+       *
+       * `validate(root)` returns null when all is well, or { message, field }:
+       * the dialog then STAYS OPEN with that field marked and focused. Checked
+       * after closing instead, a new event without a title was thrown away
+       * with everything else typed into it, and the toast saying why arrived
+       * once there was nothing left to fix.
+       */
+      const confirmOk = () => {
+        const problem = opts.validate?.(backdrop);
+        if (problem) {
+          const field = typeof problem.field === 'string' ? backdrop.querySelector(problem.field) : problem.field;
+          if (field) {
+            field.classList.add('invalid');
+            field.addEventListener('input', () => field.classList.remove('invalid'), { once: true });
+            field.focus();
+          }
+          if (problem.message && typeof toast === 'function') toast(problem.message);
+          return;
+        }
+        finish(opts.getValue ? opts.getValue(backdrop) : true);
+      };
       open.push(entry);
 
       /**
@@ -104,7 +128,7 @@ const Dialog = (() => {
       backdrop.querySelectorAll('.dialog-buttons button').forEach((b) =>
         b.addEventListener('click', () => {
           const v = b.dataset.value;
-          if (v === 'ok') finish(opts.getValue ? opts.getValue(backdrop) : true);
+          if (v === 'ok') confirmOk();
           else if (v === 'cancel') finish(null);
           else finish(v);
         }));
@@ -129,7 +153,7 @@ const Dialog = (() => {
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(null); }
         if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') {
           e.preventDefault();
-          finish(opts.getValue ? opts.getValue(backdrop) : true);
+          confirmOk();
         }
       });
       // After the DOM is in place and before focus: a form whose fields depend
@@ -214,8 +238,8 @@ const Dialog = (() => {
   }
 
   /** Arbitrary form dialog: bodyHtml + getValue(root). Used by the account wizard. */
-  function form(title, bodyHtml, { okLabel = 'Save', getValue, wide = false, onOpen = null } = {}) {
-    return run({ title, onOpen, bodyHtml: wide ? `<div class="dialog-wide">${bodyHtml}</div>` : bodyHtml,
+  function form(title, bodyHtml, { okLabel = 'Save', getValue, validate = null, wide = false, onOpen = null } = {}) {
+    return run({ title, onOpen, validate, bodyHtml: wide ? `<div class="dialog-wide">${bodyHtml}</div>` : bodyHtml,
       buttons: [{ label: 'Cancel', value: 'cancel' }, { label: okLabel, value: 'ok', primary: true }],
       getValue });
   }

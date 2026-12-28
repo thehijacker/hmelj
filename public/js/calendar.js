@@ -814,6 +814,18 @@ const Calendar = (() => {
           if (!ed.value) ed.value = sd.value;
         });
       },
+      // Checked while the form is still open: refused after it closed, the
+      // whole event had to be typed again for want of a title.
+      validate: (root) => {
+        if (!root.querySelector('#ce-summary').value.trim()) {
+          return { message: I18n.t('An event needs a title'), field: '#ce-summary' };
+        }
+        const isAllDay = root.querySelector('#ce-allday').checked;
+        if (!Number.isFinite(formInstant('ce-start', isAllDay))) {
+          return { message: I18n.t('That is not a valid date'), field: '#ce-start-date' };
+        }
+        return null;
+      },
       getValue: () => {
         const isAllDay = document.getElementById('ce-allday').checked;
         const s = formInstant('ce-start', isAllDay);

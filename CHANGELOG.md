@@ -17,6 +17,8 @@ set when the release is tagged — entries are never given one in advance.
 
 ### Android app: opening Compose with a dark theme no longer flashes a light band, and the strip under the status bar stays dark
 
+### Calendar: saving an event without a title keeps the editor open and marks the title, instead of closing and losing what was typed
+
 ## 1.4.0 — 2026-12-23
 
 ### Security: one-click unsubscribe re-checks every redirect and what each address resolves to, so a crafted email cannot make the server POST into your own network
