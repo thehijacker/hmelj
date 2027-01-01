@@ -19,6 +19,8 @@ set when the release is tagged — entries are never given one in advance.
 
 ### Calendar: saving an event without a title keeps the editor open and marks the title, instead of closing and losing what was typed
 
+### JMAP accounts: unread badges on folders like Junk and Trash update as soon as mail is moved in another client, instead of at the next background check
+
 ## 1.4.0 — 2026-12-23
 
 ### Security: one-click unsubscribe re-checks every redirect and what each address resolves to, so a crafted email cannot make the server POST into your own network

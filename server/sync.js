@@ -1051,8 +1051,39 @@ export function start() {
   // Tells idle.js how to act on a watcher event without importing sync.js back
   // (which would be a cycle) — see idle.js's own comment.
   idle.setOnActivity((user, account, folderPath, kind) => onWatcherActivity(user, account, folderPath, kind));
+  idle.setOnCounts((user, account, folders, readAt) => onWatcherCounts(user, account, folders, readAt));
   reschedule().catch((e) => slog.warn('Initial schedule failed:', e.message));
   setInterval(() => reschedule().catch((e) => slog.warn('Reschedule failed:', e.message)), 60e3).unref();
+}
+
+/**
+ * A watcher read every folder's counts (JMAP only, see idle.js#JmapWatcher).
+ * Writes them for the folders the poller does NOT sync — Junk, Trash and the
+ * like, whose count otherwise moved only on the fallback poll. Synced folders
+ * are left alone: their counts are written once their rows have landed (see
+ * cache.js#upsertFolders), or a badge would point at mail the list lacks.
+ * A folder the cache has not listed yet is skipped too; the next poll adds it.
+ * Broadcasts only when something actually changed.
+ */
+function onWatcherCounts(user, account, folders, readAt) {
+  if (!config.cacheEnabled || !folders?.length) return;
+  const uKey = userKey(user.username);
+  const hidden = new Set(account.hiddenFolders || []);
+  const cached = new Map(cache.getFolders(uKey, account.id).map((f) => [f.path, f]));
+  const changed = [];
+  for (const f of folders) {
+    if (!hidden.has(f.path) && isSyncScope(f, account)) continue;
+    const c = cached.get(f.path);
+    if (!c || (c.total === f.total && c.unseen === f.unseen)) continue;
+    // Same rule as everywhere else: a count read before our own write lands
+    // must not overwrite the one that write adjusted.
+    if (localWriteSince(uKey, account.id, f.path, readAt)) continue;
+    cache.setFolderCounts(uKey, account.id, f.path, f);
+    changed.push(`${f.path} ${c.unseen}→${f.unseen}`);
+  }
+  if (!changed.length) return;
+  slog.debug(`${account.label}: counts from push (${changed.join(', ')})`);
+  events.broadcastForAccount(uKey, account.id);
 }
 
 /**

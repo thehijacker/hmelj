@@ -36,6 +36,10 @@ const ilog = log.scope('idle');
 // doesn't import sync.js while sync.js imports this one.
 let onActivity = null;
 export function setOnActivity(fn) { onActivity = fn; }
+// Also from sync.js: what to do with a fresh set of every folder's counts,
+// which only the JMAP watcher gets for free (see JmapWatcher).
+let onCounts = null;
+export function setOnCounts(fn) { onCounts = fn; }
 
 const watchers = new Map(); // accountId -> { stop(), account, user }
 
@@ -385,19 +389,32 @@ class GraphWatcher extends BaseWatcher {
  * about a second — the true equivalent of IDLE, over plain HTTPS.
  *
  * A JMAP state event says THAT something changed, not what. So each burst is
- * followed by one tiny Mailbox/get of the Inbox counts: a changed total is new
- * (or removed) mail, a changed unread count alone is a flag change — which is
- * how the 'mail'/'flags' distinction sync.js relies on (see notify above) gets
- * made here. A change elsewhere in the account (mail filed into another
- * folder, a flag on a Sent message) moves neither count and wakes nothing:
- * other folders are the account's regular poll's job, as with IMAP IDLE.
+ * followed by one Mailbox/get of every folder's counts. The Inbox's decide the
+ * wake: a changed total is new (or removed) mail, a changed unread count alone
+ * is a flag change — which is how the 'mail'/'flags' distinction sync.js relies
+ * on (see notify above) gets made here. The rest go to onCounts, which writes
+ * them for folders the poller does not sync (Junk, Trash, …). Before that, only
+ * the Inbox was read here, and those folders' badges waited for the fallback
+ * poll: six messages moved out of Junk Mail in another client on 2027-01-01
+ * left "6" beside it for minutes, while the folder itself, listed live, was
+ * already empty. It is the same single request as before, just for all
+ * mailboxes, which JMAP (unlike IMAP's one STATUS per folder) makes free.
+ * Synced folders other than the Inbox are still the regular poll's job.
  */
 class JmapWatcher extends BaseWatcher {
   describe() { return 'JMAP push'; }
 
   async run() {
     this.stopped = false;
-    const counts = () => runAsAccount(this.user, this.account.id, () => jmap.folderCounts(), { purpose: 'sync' });
+    const inboxOf = (folders) => {
+      const f = folders.find((x) => x.specialUse === '\\Inbox') || folders.find((x) => x.path === 'INBOX');
+      return { total: f?.total || 0, unseen: f?.unseen || 0 };
+    };
+    const counts = async () => {
+      const readAt = Date.now();
+      const folders = await runAsAccount(this.user, this.account.id, () => jmap.listFolders(), { purpose: 'sync' });
+      return { ...inboxOf(folders), folders, readAt };
+    };
     let last = await counts();
     let checking = null;
     let again = false;
@@ -411,6 +428,11 @@ class JmapWatcher extends BaseWatcher {
             if (now.total !== last.total) this.notify('INBOX', 'mail');
             else if (now.unseen !== last.unseen) this.notify('INBOX', 'flags');
             last = now;
+            if (onCounts && !this.stopped) {
+              try { onCounts(this.user, this.account, now.folders, now.readAt); } catch (e) {
+                ilog.debug(`${this.account.label}: folder count update failed: ${e.message}`);
+              }
+            }
           } catch (e) {
             ilog.debug(`${this.account.label}: JMAP count check failed: ${e.message}`);
           }
