@@ -17,7 +17,7 @@ set when the release is tagged — entries are never given one in advance.
 
 ### Android app: the app's own background behind the page now follows the theme colour
 
-### Android app 1.0.6: the status bar is shown instead of hidden
+### Android app 1.0.6: the status bar is shown, so opening the keyboard in a dark theme no longer leaves a light strip at the top
 
 ### Calendar: saving an event without a title keeps the editor open and marks the title, instead of closing and losing what was typed
 
