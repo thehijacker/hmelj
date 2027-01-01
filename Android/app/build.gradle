@@ -62,8 +62,8 @@ android {
         applicationId "com.hmelj.app"
         minSdk 26
         targetSdk 35
-        versionCode 5
-        versionName "1.0.5"
+        versionCode 6
+        versionName "1.0.6"
 
         resValue "string", "app_name", "Hmelj"
         resValue "string", "brand_name", "Hmelj"
@@ -73,11 +73,15 @@ android {
         // page sees zero insets (the shell shrinks its own WebView), so the padding has
         // to happen here — see MainActivity.setupNativeSafeAreaPadding.
         buildConfigField "boolean", "NATIVE_SAFE_AREA_INSETS", "true"
-        // Hide the status bar on every page (swipe from the edge to reveal it),
-        // not just on one specific route.
-        buildConfigField "String",  "IMMERSIVE_MODE", "\"always\""
+        // Status bar shown (1.0.6). It used to be hidden on every page ("always"),
+        // and on a Xiaomi 13T Pro (HyperOS, Gboard) opening the keyboard then left
+        // the empty strip under the hidden bar light grey in a dark theme, with a
+        // light band sweeping up to it. Painting the app's own layers (1.0.5) did
+        // not help; Chrome, which shows the bar, never did it. The strip held no
+        // content anyway, so showing the bar costs nothing but its icons.
+        buildConfigField "String",  "IMMERSIVE_MODE", "\"never\""
         // Bottom nav bar always visible — hiding it made everyday use awkward in
-        // practice. IMMERSIVE_MODE above therefore only affects the status bar.
+        // practice. IMMERSIVE_MODE above therefore only governs the status bar.
         buildConfigField "boolean", "HIDE_NAV_BAR", "false"
         // True only when google-services.json actually carries a client for THIS
         // application id — not merely when the file exists. See firebasePackages above.
