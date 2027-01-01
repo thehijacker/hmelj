@@ -15,7 +15,7 @@ set when the release is tagged — entries are never given one in advance.
 
 ### Message list: Ctrl+click keeps the open message selected, and the keyboard cursor follows the message you open and moves on correctly after Delete (#21)
 
-### Android app: opening Compose with a dark theme no longer flashes a light band, and the strip under the status bar stays dark
+### Android app: the app's own background behind the page now follows the theme colour
 
 ### Calendar: saving an event without a title keeps the editor open and marks the title, instead of closing and losing what was typed
 
