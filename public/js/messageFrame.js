@@ -321,6 +321,8 @@ html,body{margin:0!important;padding:0!important;height:auto!important;max-heigh
    the browser always knows exactly how wide its own content is — and
    matches how actual mobile mail clients (AquaMail, confirmed) handle the
    same messages: fit what you can, drag/scroll sideways for the rest.
+   "What you can" on a phone includes the widths a template only asked for:
+   see relaxFixedWidths() in the script below.
    Touch-dragging to scroll is free once overflow-x is scrollable (native
    browser behavior); a plain mouse has no equivalent native gesture, so
    desktop gets Ctrl-drag-to-pan instead (see the pan block in the script
@@ -553,6 +555,112 @@ img.blocked-image{border:1px dashed ${dim};padding:8px;color:${dim};box-sizing:b
   // AGAINST is whatever the pass above just left behind it.
   applyThemeText();
 })();
+// How much fitLeftover() below had to zoom the message out; 1 for almost all.
+var fit = 1;
+(function(){
+  // On a phone or a tablet, lets a message's text wrap instead of running off the
+  // right edge because the template asked for a width.
+  //
+  // A plain notification mail with min-width:508px on its wrapper had to be
+  // dragged sideways to read the end of every line, when nothing in it was
+  // actually that wide. So nothing is measured or scaled here: an element
+  // wider than the screen has its own min-width and width capped at its
+  // parent's, and the browser lays the text out again at its normal size.
+  // What really is that wide (a data table, an unbreakable line) stays so, and
+  // scrolls as before.
+  //
+  // min(…, 100%) rather than a number, so turning the phone needs no undoing.
+  // Only elements that are too wide are touched: "fluid hybrid" templates
+  // switch columns with small min-widths, and need them.
+  var NARROW = 1000; // phones, held either way, and tablets
+  function relaxFixedWidths() {
+    var b = document.body;
+    var room = b.clientWidth;
+    if (!room || room > NARROW) return;
+    // More than once: a wrapper that gives way uncovers what it was hiding.
+    for (var pass = 0; pass < 5 && b.scrollWidth > room; pass++) {
+      var todo = [];
+      var els = b.querySelectorAll('*');
+      for (var i = 0; i < els.length; i++) {
+        var el = els[i];
+        if (!tooWide(el, room) || clipped(el)) continue;
+        var cs = getComputedStyle(el);
+        // Rows and column groups take their width from the table.
+        if (/^table-/.test(cs.display) && cs.display !== 'table-cell') continue;
+        todo.push([el, parseFloat(cs.minWidth) || 0, cs.maxWidth, cs.display,
+          parseFloat(cs.marginLeft) > 0 || parseFloat(cs.marginRight) > 0]);
+      }
+      if (!todo.length) return;
+      for (var j = 0; j < todo.length; j++) {
+        var st = todo[j][0].style, min = todo[j][1], max = todo[j][2], shape = todo[j][3];
+        if (min > room) st.setProperty('min-width', 'min(' + min + 'px, 100%)', 'important');
+        st.setProperty('max-width', /^[0-9.]+px$/.test(max) ? 'min(' + max + ', 100%)' : '100%', 'important');
+        st.setProperty('box-sizing', 'border-box', 'important');
+        // A cell is as wide as what is in it, so a percentage caps nothing
+        // there: the width itself has to go, all the way down.
+        if (shape === 'table') {
+          st.setProperty('width', '100%', 'important');
+          // Margins come on top of that 100%. 'auto' is nothing while there is
+          // no room to spare, and centred once there is.
+          if (todo[j][4]) {
+            st.setProperty('margin-left', 'auto', 'important');
+            st.setProperty('margin-right', 'auto', 'important');
+          }
+        } else if (todo[j][0].closest('td, th')) st.setProperty('width', 'auto', 'important');
+      }
+    }
+  }
+  /** Wider than the screen, or a large block pushed over its edge by the padding
+   *  around it. */
+  function tooWide(el, room) {
+    var w = el.offsetWidth;
+    return w > room || (w > room / 2 && el.getBoundingClientRect().right + document.body.scrollLeft > room + 1);
+  }
+  /** Inside something that cuts or scrolls its own overflow (a carousel), so
+   *  not what makes the message too wide. */
+  function clipped(el) {
+    for (var p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      if (getComputedStyle(p).overflowX !== 'visible') return true;
+    }
+    return false;
+  }
+  // What is left after that is usually little: a row of icons, a price next to
+  // a button, some 30px too wide for the phone, and every line of the message
+  // then had its end cut off for it. Zoomed out by that little, it fits. Never
+  // below MIN_FIT, where the text would pay for it: a wide data table keeps its
+  // size and scrolls.
+  var MIN_FIT = 0.75;
+  function fitLeftover() {
+    var b = document.body;
+    if (fit !== 1) { fit = 1; b.style.zoom = ''; }
+    var room = b.clientWidth;
+    if (!room || room > NARROW) return;
+    // Again if need be: with a little more room, a part sized in percent grows.
+    for (var go = 0; go < 4 && b.scrollWidth > b.clientWidth + 1; go++) {
+      var z = Math.floor(fit * b.clientWidth / b.scrollWidth * 1000) / 1000;
+      if (z < MIN_FIT) break;
+      fit = z;
+      b.style.zoom = z;
+    }
+    // Smaller AND still cut off would be the worst of both.
+    if (b.scrollWidth > b.clientWidth + 1) { fit = 1; b.style.zoom = ''; }
+  }
+  var doneAt = 0;
+  function narrow() {
+    // No width yet: the frame exists before it is laid out. The observer below
+    // comes back once it is.
+    if (!document.body.clientWidth) return;
+    doneAt = document.documentElement.clientWidth;
+    relaxFixedWidths();
+    fitLeftover();
+  }
+  narrow();
+  window.addEventListener('load', narrow); // images have their real size now
+  // By width only: our own height is set by the parent from what we report.
+  function widthChanged() { if (document.documentElement.clientWidth !== doneAt) narrow(); }
+  if (window.ResizeObserver) new ResizeObserver(widthChanged).observe(document.body);
+  window.addEventListener('resize', widthChanged);
+})();
 (function(){
   // Pinch/double-tap-to-zoom IN for detail (unrelated to fit now — there's
   // no "fit" baseline anymore, see the overflow-x:auto CSS above; wide
@@ -587,7 +695,7 @@ img.blocked-image{border:1px dashed ${dim};padding:8px;color:${dim};box-sizing:b
   //     numbers, and at most one style write actually happens per frame.
   var rafScheduled = false;
   function setTransform() {
-    target.style.transform = (scale === 1 && tx === 0 && ty === 0) ? '' : 'translate(' + tx + 'px,' + ty + 'px) scale(' + scale + ')';
+    target.style.transform = (scale === 1 && tx === 0 && ty === 0) ? '' : 'translate(' + tx / fit + 'px,' + ty / fit + 'px) scale(' + scale + ')';
   }
   function scheduleTransform() {
     if (rafScheduled) return;
@@ -808,7 +916,10 @@ img.blocked-image{border:1px dashed ${dim};padding:8px;color:${dim};box-sizing:b
   // here depends on knowing whether content overflows horizontally at all.
   function reportHeight() {
     try {
-      parent.postMessage({ type: 'hmelj-resize', height: document.body.scrollHeight * scale }, '*');
+      // Zoomed out (see fitLeftover), browsers disagree on which pixels
+      // scrollHeight is in; the rectangle is always in the frame's own.
+      var h = fit === 1 ? document.body.scrollHeight * scale : Math.ceil(document.body.getBoundingClientRect().height);
+      parent.postMessage({ type: 'hmelj-resize', height: h }, '*');
     } catch (e) {}
   }
   reportHeight();
