@@ -7,6 +7,14 @@ manual work, the minor when features are added, the patch for fixes.
 Work that has not been released yet collects under **Unreleased**. The version number is
 set when the release is tagged — entries are never given one in advance.
 
+## Unreleased
+
+### Tapping a notification on a phone opens that message instead of the inbox, also when the app was in the background or starting up (#25)
+
+### Replying in the dark theme: quoted text and signatures stay readable in the editor, and are sent with their own colours (#26)
+
+### On a phone, mails with a fixed width wrap to the screen instead of cutting off the end of every line (#27)
+
 ## 1.4.1 — 2027-01-02
 
 ### Google calendars and address books are read in full instead of stopping at their first 250 or so items; every CalDAV/CardDAV collection is re-read once after updating (#23)
