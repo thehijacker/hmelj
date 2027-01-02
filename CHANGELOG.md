@@ -23,6 +23,14 @@ set when the release is tagged — entries are never given one in advance.
 
 ### JMAP accounts: unread badges on folders like Junk and Trash update as soon as mail is moved in another client, instead of at the next background check
 
+### Google calendars and address books are read in full instead of stopping at their first 250 or so items; every CalDAV/CardDAV collection is re-read once after updating (#23)
+
+### Calendar and contact sync: a download that fails during a full sync no longer deletes the events or contacts it could not fetch (#23)
+
+### New accounts' signatures no longer start with two "--" lines (#24)
+
+### Attachment sizes show B, KB or MB, instead of "0 KB" for small files and "3072 KB" for 3 MB (#24)
+
 ## 1.4.0 — 2026-12-23
 
 ### Security: one-click unsubscribe re-checks every redirect and what each address resolves to, so a crafted email cannot make the server POST into your own network
