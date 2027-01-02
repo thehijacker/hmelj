@@ -23,6 +23,12 @@
 // Knobs (set on the returned object's `state` after start()):
 //   expireToken  — answer the next sync-collection REPORT with 403
 //                  valid-sync-token, i.e. "your token is too old, start over"
+//   pageSize     — cut sync-collection answers after this many items and mark
+//                  the cut with 507 on the collection (RFC 6578 §3.6), the way
+//                  Google does at about 250. 0 = never
+//   stuckPage    — with pageSize: cut the answer but hand back the token that
+//                  was sent, so there is no way to continue
+//   failMultiget — answer this many multigets with 503
 //   failNextPut  — answer the next PUT with 412 (somebody else changed it)
 //   requests     — every request seen, as {method, path}
 import http from 'http';
@@ -49,6 +55,9 @@ export function startMockDav(port = 3079) {
     // calendar long after it was added, and which Hmelj has to notice.
     names: { '/dav/cals/work/': 'Work' },
     expireToken: 0,
+    pageSize: 0,
+    stuckPage: false,
+    failMultiget: 0,
     failNextPut: 0,
     requests: [],
     // href -> { etag, data }
@@ -223,10 +232,21 @@ export function startMockDav(port = 3079) {
               : response(ch.href, `<x:getetag>${esc(ch.etag)}</x:getetag>`));
           }
         }
-        return send(207, ms(rows.join('\n') + `\n<x:sync-token>sync/${state.changes.length}</x:sync-token>`));
+        // A continuation token names the run it belongs to (`from`) and where
+        // that run got to, so a later page lists the same thing further on.
+        const at = Number(/;at=(\d+)/.exec(token)?.[1] ?? 0);
+        const page = state.pageSize ? rows.slice(at, at + state.pageSize) : rows;
+        let next = `sync/${state.changes.length}`;
+        if (state.pageSize && at + state.pageSize < rows.length) {
+          page.push(`<x:response><x:href>${esc(path)}</x:href><x:status>HTTP/1.1 507 Insufficient Storage</x:status>`
+            + '<x:error><x:number-of-matches-within-limits/></x:error></x:response>');
+          next = state.stuckPage ? token : `${from < 0 ? 'first' : `sync/${from}`};at=${at + state.pageSize}`;
+        }
+        return send(207, ms(page.join('\n') + `\n<x:sync-token>${next}</x:sync-token>`));
       }
 
       if (body.includes('multiget')) {
+        if (state.failMultiget > 0) { state.failMultiget--; return send(503, '<error>busy</error>'); }
         const hrefs = [...body.matchAll(/<[^>]*href[^>]*>([^<]+)</g)].map((m) => m[1].trim());
         const rows = hrefs.map((href) => {
           const it = state.items.get(href);
