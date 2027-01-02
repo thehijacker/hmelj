@@ -103,6 +103,12 @@ try {
   ok(held().length === 619 && r.removed === 0, 'deletes nothing: one page is not the whole book', `${held().length} held, ${JSON.stringify(r)}`);
   mock.state.stuckPage = false;
 
+  console.log('a download that fails during a full read');
+  sources.updateSyncStateFor(uKey, src.id, bookId, { ctag: '', syncToken: '' });
+  mock.state.failMultiget = 1;
+  r = await sync();
+  ok(held().length === 619 && r.removed === 0, 'leaves the contacts it could not fetch as they were', `${held().length} held, ${JSON.stringify(r)}`);
+
   console.log('an expired token still means "start over"');
   mock.mutate(`${BOOK}p1.vcf`, card(1));
   mock.state.expireToken = 1;
@@ -120,6 +126,10 @@ try {
     const count = () => cache.calendarEventCount(uKey, cal.id, work.id);
     await as(() => calendars.syncSourceFor(uKey, cal.id));
     ok(count() === 620, 'all 620 events', String(count()));
+    calendarStore.updateSyncStateFor(uKey, cal.id, work.id, { ctag: '', syncToken: '' });
+    mock.state.failMultiget = 1;
+    await as(() => calendars.syncSourceFor(uKey, cal.id));
+    ok(count() === 620, 'and a failed download during a full read deletes none of them', String(count()));
   }
 } finally {
   await mock.stop();

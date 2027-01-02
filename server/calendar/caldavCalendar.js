@@ -121,7 +121,10 @@ export async function syncCalendar(ctx, calendar, { known = new Map(), force = f
     removedHrefs: state.removed,
     ctag: state.ctag,
     syncToken: state.syncToken,
-    full: state.full,
+    // Not the whole truth when a download failed: the caller deletes whatever it
+    // holds and does not see here, and an event whose batch the server refused
+    // is missing from `components` without being gone.
+    full: state.full && !failed,
     unchanged: false,
     failed,
   };

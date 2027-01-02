@@ -28,6 +28,7 @@
 //                  Google does at about 250. 0 = never
 //   stuckPage    — with pageSize: cut the answer but hand back the token that
 //                  was sent, so there is no way to continue
+//   failMultiget — answer this many multigets with 503
 //   failNextPut  — answer the next PUT with 412 (somebody else changed it)
 //   requests     — every request seen, as {method, path}
 import http from 'http';
@@ -56,6 +57,7 @@ export function startMockDav(port = 3079) {
     expireToken: 0,
     pageSize: 0,
     stuckPage: false,
+    failMultiget: 0,
     failNextPut: 0,
     requests: [],
     // href -> { etag, data }
@@ -244,6 +246,7 @@ export function startMockDav(port = 3079) {
       }
 
       if (body.includes('multiget')) {
+        if (state.failMultiget > 0) { state.failMultiget--; return send(503, '<error>busy</error>'); }
         const hrefs = [...body.matchAll(/<[^>]*href[^>]*>([^<]+)</g)].map((m) => m[1].trim());
         const rows = hrefs.map((href) => {
           const it = state.items.get(href);

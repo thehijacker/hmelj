@@ -74,7 +74,10 @@ export async function syncBook(ctx, book, { known = new Map(), force = false } =
     removed: state.removed,
     ctag: state.ctag,
     syncToken: state.syncToken,
-    full: state.full,
+    // Not the whole truth when a download failed: the caller deletes whatever it
+    // holds and does not see here, and a card whose batch the server refused is
+    // missing from `changed` without being gone.
+    full: state.full && !failed,
     unchanged: false,
     failed,
   };
