@@ -505,6 +505,11 @@ const Compose = (() => {
       || list[0];
   }
 
+  /** Whether a signature already starts with its own "-- " line. */
+  function hasDelimiter(html) {
+    return /^(?:\s|&nbsp;|<[^>]+>)*--(?:\s|&nbsp;)*(?:<(?:br|\/p|\/div)\b|$)/i.test(html);
+  }
+
   /**
    * `force` skips the signatureOn check.
    *
@@ -531,7 +536,9 @@ const Compose = (() => {
     // signature when quoting on reply, and lightly de-emphasize text after
     // it. Per-identity opt-out (defaults on, so existing identities from
     // before this setting existed keep behaving exactly as they already did).
-    const delimiter = id.signatureDelimiter !== false ? '-- <br>' : '';
+    // Not when the signature opens with one of its own: the starting signature
+    // of every new account does (server/accounts.js#defaultSignature).
+    const delimiter = id.signatureDelimiter !== false && !hasDelimiter(body) ? '-- <br>' : '';
     // One wrapping div (not bare <br><br> + a sibling .signature div) so
     // applySignatureForIdentity can remove the whole thing — spacing and
     // all — as a single node when switching identities.
