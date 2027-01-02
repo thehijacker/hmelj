@@ -4967,20 +4967,59 @@ async function disableNotifications() {
   state.settings = await saveServerSettings({ desktopNotifications: false }).catch(() => state.settings);
 }
 
+/** Resolved once boot() has accounts, folders and a first list on screen, or
+ *  has given up. Opening anything before that is undone by boot itself. */
+let bootDone;
+const booted = new Promise((resolve) => { bootDone = resolve; });
+
+let lastTapId = null;
+/**
+ * Goes where a tapped notification points. `tap` is the message sw.js sends.
+ *
+ * A tap that starts the app arrives while boot() is still loading. Opened right
+ * away on a slow connection, the message failed for want of the settings, or
+ * boot then put another account on screen. So it waits. The same tap can reach
+ * us twice, as a message and from takePendingTap, hence the id.
+ */
+async function openTap(tap) {
+  if (tap.tapId) {
+    if (tap.tapId === lastTapId) return;
+    lastTapId = tap.tapId;
+    clearPendingTap(); // it got here — a reload must not open it a second time
+  }
+  await booted;
+  if ($('#app').hidden) return; // on the way to the login page, or never came up
+  // The calendar and the follow-ups are views rather than folders, so those two
+  // are a navigation and not a message open.
+  if (tap.type === 'hmelj-open-calendar') openFolder(CALENDAR_FOLDER);
+  else if (tap.type === 'hmelj-open-followup') openFolder(FOLLOWUP_FOLDER);
+  else openMessageDeepLink(tap.accountId, tap.folder, tap.uid);
+}
+
+const clearPendingTap = () => caches.open('hmelj-pending-tap').then((c) => c.delete('/__pending-tap')).catch(() => {});
+
+/** Picks up a tap sw.js could not be sure of delivering — see its openOrFocus.
+ *  One that is minutes old was for a page that never came back. */
+async function takePendingTap() {
+  try {
+    const cache = await caches.open('hmelj-pending-tap');
+    const left = await cache.match('/__pending-tap');
+    if (!left) return;
+    const tap = await left.json();
+    if (Date.now() - tap.at < 2 * 60 * 1000) openTap(tap);
+    else clearPendingTap();
+  } catch { /* no Cache Storage on a plain-http address, where there is no push either */ }
+}
+booted.then(takePendingTap);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) booted.then(takePendingTap); });
+
 /** Messages from sw.js — see its 'push' and 'notificationclick' handlers. */
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', (e) => {
     if (e.data?.type === 'hmelj-refresh') {
       scheduleReconcile();
-    } else if (e.data?.type === 'hmelj-open-message') {
-      openMessageDeepLink(e.data.accountId, e.data.folder, e.data.uid);
-    } else if (e.data?.type === 'hmelj-open-calendar') {
-      // A tapped calendar reminder. The calendar is a view rather than a
-      // folder, so this is a navigation and not a message open.
-      openFolder(CALENDAR_FOLDER);
-    } else if (e.data?.type === 'hmelj-open-followup') {
-      // A tapped "No reply yet" (server/followUps.js) — straight to the list.
-      openFolder(FOLLOWUP_FOLDER);
+    } else if (/^hmelj-open-/.test(e.data?.type)) {
+      openTap(e.data);
     }
   });
 }
@@ -8583,6 +8622,7 @@ async function boot() {
   // launch sitting at rest has no history entry of ours to catch that
   // press at all yet (see the block above closeMessage()).
   navPush();
+  bootDone(); // whatever a notification was tapped for can be opened now
 
   // periodic refresh of folder counts — skipped entirely while the server is
   // unreachable, so an outage doesn't turn into a "Cannot load folders" toast
@@ -8702,10 +8742,10 @@ window.onCodexaPushTapped = (data) => {
   if (!d) return;
   // A calendar reminder carries no folder at all, so the mail check below would
   // silently swallow it — the tap would do nothing and nothing would say why.
-  if (d.kind === 'calendar') { openFolder(CALENDAR_FOLDER); return; }
-  if (d.kind === 'followup') { openFolder(FOLLOWUP_FOLDER); return; }
+  if (d.kind === 'calendar') { openTap({ type: 'hmelj-open-calendar' }); return; }
+  if (d.kind === 'followup') { openTap({ type: 'hmelj-open-followup' }); return; }
   if (!d.folder || d.uid === undefined) return;
-  openMessageDeepLink(d.accountId, d.folder, d.uid);
+  openTap({ accountId: d.accountId, folder: d.folder, uid: d.uid });
 };
 
 /** Offer the browser's native notification-permission prompt once per
@@ -8802,22 +8842,23 @@ if (new URLSearchParams(location.search).get('compose')) {
 // Notification deep link: sw.js opens /?msgAccount=&msgFolder=&msgUid= when
 // a notification is tapped and no existing Hmelj tab was found to hand the
 // message to directly instead (see openMessageDeepLink + the SW's
-// 'notificationclick' handler). Same 300ms settle delay as ?compose=1 above
-// — boot() needs to have picked an account/loaded folders first.
+// 'notificationclick' handler). openTap waits for boot() by itself.
 {
   const qs = new URLSearchParams(location.search);
   const msgAccount = qs.get('msgAccount'), msgFolder = qs.get('msgFolder'), msgUid = qs.get('msgUid');
   if (msgAccount && msgFolder && msgUid !== null) {
-    addEventListener('load', () => setTimeout(() => openMessageDeepLink(msgAccount, msgFolder, msgUid), 300));
+    // A URL only carries text, and the list holds numeric uids as numbers.
+    const uid = String(Number(msgUid)) === msgUid ? Number(msgUid) : msgUid;
+    openTap({ accountId: msgAccount, folder: msgFolder, uid });
   }
   // The same thing for a tapped calendar reminder, which sw.js opens as
   // /?view=calendar when it found no tab to hand the event to instead.
   if (qs.get('view') === 'calendar') {
-    addEventListener('load', () => setTimeout(() => openFolder(CALENDAR_FOLDER), 300));
+    openTap({ type: 'hmelj-open-calendar' });
   }
   // …and for a tapped follow-up reminder, opened as /?view=followup.
   if (qs.get('view') === 'followup') {
-    addEventListener('load', () => setTimeout(() => openFolder(FOLLOWUP_FOLDER), 300));
+    openTap({ type: 'hmelj-open-followup' });
   }
 }
 
@@ -8838,4 +8879,4 @@ boot().catch((e) => {
   // reloads by itself the moment the server answers.
   if (!Connection.isOnline()) return Connection.showBootOffline();
   toast('Startup error: ' + e.message, 8000);
-});
+}).finally(bootDone); // the early exits: no mailbox yet, not logged in, unreachable

@@ -108,7 +108,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== TAP_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -384,23 +384,46 @@ async function refreshBadgeFromServer() {
   } catch { /* offline — the next push or page load fixes it */ }
 }
 
+/** Where a tap is left for the page to find — app.js#takePendingTap reads it. */
+const TAP_CACHE = 'hmelj-pending-tap';
+const TAP_URL = '/__pending-tap';
+
+/**
+ * Hands a tapped notification to the window that is already open, or opens one
+ * on `url` when there is none.
+ *
+ * Posting it a message is not enough on a phone. An app in the background is
+ * frozen or thrown away, and comes back by reloading: the window is listed here,
+ * the message goes nowhere, and the app opened on the inbox instead of on what
+ * was tapped. So the tap is also left in Cache Storage, which both sides can
+ * reach, for the page to pick up once it is running. `tapId` is what lets it
+ * see that the two are one tap.
+ */
+async function openOrFocus(tap, url) {
+  const clientsList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  const target = clientsList[0];
+  if (!target) return self.clients.openWindow(url);
+  const at = Date.now();
+  const message = { ...tap, at, tapId: `${at}-${Math.random()}` };
+  try {
+    const cache = await caches.open(TAP_CACHE);
+    await cache.put(TAP_URL, new Response(JSON.stringify(message)));
+  } catch { /* storage full or refused — the message below is still sent */ }
+  target.postMessage(message);
+  return target.focus();
+}
+
 /** Focus an already-open Hmelj window and hand it the message to open, or
  * open a fresh one that'll do the same once it boots (see the
  * msgAccount/msgFolder/msgUid handling at the bottom of app.js). This is
  * the default tap behavior, and — on platforms without action-button
  * support (notably iOS Safari) — the ONLY behavior. */
 async function openOrFocusMessage(accountId, folder, uid) {
-  const clientsList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-  const target = clientsList[0];
-  if (target) {
-    target.postMessage({ type: 'hmelj-open-message', accountId, folder, uid });
-    return target.focus();
-  }
   const params = new URLSearchParams();
   if (accountId) params.set('msgAccount', accountId);
   if (folder) params.set('msgFolder', folder);
   if (uid) params.set('msgUid', uid);
-  return self.clients.openWindow('/?' + params.toString());
+  return openOrFocus({ type: 'hmelj-open-message', accountId, folder, uid }, '/?' + params.toString());
 }
 
 /** A calendar reminder's tap targets: snooze it, or open the calendar. There is
@@ -418,26 +441,14 @@ async function handleCalendarClick(action, data) {
       // than a tap that silently does nothing.
     }
   }
-  const clientsList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-  const target = clientsList[0];
-  if (target) {
-    target.postMessage({ type: 'hmelj-open-calendar', ...data });
-    return target.focus();
-  }
-  return self.clients.openWindow('/?view=calendar');
+  return openOrFocus({ ...data, type: 'hmelj-open-calendar' }, '/?view=calendar');
 }
 
 /** A follow-up reminder (server/followUps.js): bring the app up on its Follow
  *  up list. An open window is told rather than replaced, the same way the
  *  calendar reminder above does it, so whatever the user was doing survives. */
 async function handleFollowUpClick() {
-  const clientsList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-  const target = clientsList[0];
-  if (target) {
-    target.postMessage({ type: 'hmelj-open-followup' });
-    return target.focus();
-  }
-  return self.clients.openWindow('/?view=followup');
+  return openOrFocus({ type: 'hmelj-open-followup' }, '/?view=followup');
 }
 
 self.addEventListener('notificationclick', (e) => {
