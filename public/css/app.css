@@ -1388,6 +1388,15 @@ body.is-offline .icon-btn[disabled] { opacity: .45; }
   min-height: 200px; padding: 10px 2px; outline: none; overflow-y: auto;
   font-weight: 400; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
+/* A quote or a signature that cannot be read on the theme
+   (compose.js#markUnreadableText).
+   -webkit-text-fill-color, not color: it paints the letters and leaves the
+   element's own colour alone, so what is sent and what the children inherit are
+   still the sender's. The first rule is what stops it at the marked element: a
+   label inside that has its own background keeps its own colour. */
+.compose-editor [data-hmelj-fg] * { -webkit-text-fill-color: currentcolor; caret-color: auto; }
+.compose-editor [data-hmelj-fg] { -webkit-text-fill-color: var(--text); text-decoration-color: var(--text); caret-color: var(--text); }
+.compose-editor a[data-hmelj-fg], .compose-editor a [data-hmelj-fg] { -webkit-text-fill-color: var(--accent); text-decoration-color: var(--accent); }
 /* Spell checking (public/js/proofread.js). ::highlight() styles live Range
    objects, so nothing is inserted into the editor and nothing reaches the sent
    mail — see that file's header. Only a handful of properties are permitted on

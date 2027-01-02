@@ -317,6 +317,7 @@ function applyTheme() {
   document.documentElement.dataset.theme = resolved;
   if (resolved === 'custom') applyCustomTheme(); else clearCustomThemeOverrides();
   refreshOpenMessageTheme();
+  Compose.refreshQuoteColors();
   // Native Android app shell's root-layout background (see MainActivity.kt's
   // JsBridge.setBackgroundColor()) — it shows through the WebView's top/left/right
   // safe-area margin, so it needs to track the real theme instead of staying

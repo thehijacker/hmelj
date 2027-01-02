@@ -392,6 +392,13 @@ const Compose = (() => {
     if (on) growRecipients();
   }
 
+  /** What markUnreadableText looks at: text that was not coloured in this editor. */
+  const FOREIGN_TEXT = ['blockquote', `.${SIGNATURE_WRAP}`].map((s) => `${s}, ${s} *`).join(', ');
+  /** Marks quoted text shown in the theme's colour — see markUnreadableText. */
+  const QUOTE_FG = 'data-hmelj-fg';
+  /** Every colour those marks have painted with, as the browser writes it. */
+  const quotePaint = new Set();
+
   /**
    * Keeps a message's own stylesheet inside that message.
    *
@@ -421,7 +428,97 @@ const Compose = (() => {
   }
 
   function setBodyHtml(html) {
-    document.getElementById('c-editor').innerHTML = containStyles(html);
+    const ed = document.getElementById('c-editor');
+    ed.innerHTML = containStyles(html);
+    markUnreadableText(ed);
+  }
+
+  /**
+   * Keeps a quoted mail and a signature readable in the editor, whatever the theme.
+   *
+   * The quote carries the colours its sender wrote — usually color:#000 on
+   * every paragraph — so a reply written in the dark theme showed it black on
+   * near-black. The reading pane corrects the same thing (messageFrame.js#
+   * applyThemeText) and the rule here is the same one, contrast, with one
+   * difference: this HTML is going to be SENT. Nothing in it may change, so an
+   * element is only marked; app.css paints marked text in the theme's colour
+   * and getBody() takes the marks off again.
+   *
+   * Only inside a <blockquote> or a signature. A signature has the same problem:
+   * it was designed once, for a white page, usually in dark greys. Everything
+   * else in the editor was written here, and a colour picked from the toolbar
+   * has to show as picked.
+   */
+  function markUnreadableText(ed) {
+    const parse = (css) => {
+      const m = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+))?/.exec(css || '');
+      return m && { rgb: [+m[1], +m[2], +m[3]], a: m[4] === undefined ? 1 : +m[4] };
+    };
+    const luminance = ({ rgb }) => {
+      const [r, g, b] = rgb.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (x, y) => {
+      const a = luminance(x), b = luminance(y);
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    };
+    // What a piece of text sits on: the nearest ancestor that paints anything,
+    // which past the quote is the compose window itself. Remembered on the way,
+    // or a deep table layout would be walked to the top once per element.
+    const known = new Map();
+    const behind = (el) => {
+      if (!el) return null;
+      if (!known.has(el)) {
+        const c = parse(getComputedStyle(el).backgroundColor);
+        known.set(el, c && c.a > 0.5 ? c : behind(el.parentElement));
+      }
+      return known.get(el);
+    };
+    const themeText = parse(getComputedStyle(ed).color);
+    if (!themeText) return;
+    const unreadable = new Set();
+    const quoted = ed.querySelectorAll(FOREIGN_TEXT);
+    for (const el of quoted) {
+      if (![...el.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim())) continue;
+      const own = parse(getComputedStyle(el).color), under = behind(el);
+      // Same threshold as the reader, and the theme's colour has to be an
+      // improvement: on a background the mail brought along it may not be.
+      if (!own || !own.a || !under) continue;
+      const now = contrast(own, under);
+      if (now < 4.5 && contrast(themeText, under) > now) unreadable.add(el);
+    }
+    // Written after everything has been read: alternating the two would have the
+    // browser work the styles out again for every element of a long thread.
+    for (const el of quoted) el.toggleAttribute(QUOTE_FG, unreadable.has(el));
+    if (unreadable.size) quotePaint.add(getComputedStyle(ed).color);
+    for (const el of unreadable) quotePaint.add(getComputedStyle(el).webkitTextFillColor);
+  }
+
+  /** The theme changed while a message was being written. */
+  function refreshQuoteColors() {
+    const ed = document.getElementById('c-editor');
+    if (!ed || el().hidden) return;
+    stripQuoteMarks(ed);
+    markUnreadableText(ed);
+  }
+
+  /**
+   * Takes markUnreadableText's traces out of a copy about to be saved or sent.
+   *
+   * The marks, and what the browser makes of them: joining two paragraphs, or
+   * pasting a piece of the quote, has it write the text's COMPUTED style onto a
+   * new <span>, the theme's colour included — light grey on the recipient's
+   * white page. Recognised by value, so a mail that uses these properties
+   * itself keeps them.
+   */
+  function stripQuoteMarks(root) {
+    for (const n of root.querySelectorAll(`[${QUOTE_FG}]`)) n.removeAttribute(QUOTE_FG);
+    for (const n of root.querySelectorAll('[style*="text-fill-color"]')) {
+      for (const prop of ['-webkit-text-fill-color', 'caret-color', 'text-decoration-color']) {
+        if (quotePaint.has(n.style.getPropertyValue(prop))) n.style.removeProperty(prop);
+      }
+      if (!n.getAttribute('style')) n.removeAttribute('style');
+    }
   }
   function getBody() {
     if (isPlain()) {
@@ -433,6 +530,7 @@ const Compose = (() => {
     // replace the images the user is looking at, and getBody() runs on every
     // autosave, not just on send.
     const out = ed.cloneNode(true);
+    stripQuoteMarks(out);
     for (const img of out.querySelectorAll('img[data-hmelj-cid]')) {
       img.setAttribute('src', 'cid:' + img.getAttribute('data-hmelj-cid'));
       img.removeAttribute('data-hmelj-cid');
@@ -599,6 +697,7 @@ const Compose = (() => {
         const host = ed.querySelector(`:scope > .${BODY_CLASS}`) || ed;
         host.insertAdjacentHTML('beforeend', sig);
         insertedSignatureNode = host.lastElementChild;
+        markUnreadableText(ed);
       }
       insertedSignaturePlainText = '';
     }
@@ -3183,7 +3282,7 @@ const Compose = (() => {
     });
   }
 
-  return { init, open, reopen, reply, forward, editDraft, setIdentities, setTemplates, requestClose, isOpen, pickSendTime,
+  return { init, open, reopen, refreshQuoteColors, reply, forward, editDraft, setIdentities, setTemplates, requestClose, isOpen, pickSendTime,
     attachRecipients,
     fonts: () => [...FONTS],
     // Settings' signature and template editors run on the same engine — see
