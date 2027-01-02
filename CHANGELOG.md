@@ -7,7 +7,11 @@ manual work, the minor when features are added, the patch for fixes.
 Work that has not been released yet collects under **Unreleased**. The version number is
 set when the release is tagged — entries are never given one in advance.
 
-## Unreleased
+## 1.4.1 — 2027-01-02
+
+### Google calendars and address books are read in full instead of stopping at their first 250 or so items; every CalDAV/CardDAV collection is re-read once after updating (#23)
+
+### Calendar and contact sync: a download that fails during a full sync no longer deletes the events or contacts it could not fetch (#23)
 
 ### Replying to an email that carries its own stylesheet no longer changes the font of the whole Hmelj page
 
@@ -22,10 +26,6 @@ set when the release is tagged — entries are never given one in advance.
 ### Calendar: saving an event without a title keeps the editor open and marks the title, instead of closing and losing what was typed
 
 ### JMAP accounts: unread badges on folders like Junk and Trash update as soon as mail is moved in another client, instead of at the next background check
-
-### Google calendars and address books are read in full instead of stopping at their first 250 or so items; every CalDAV/CardDAV collection is re-read once after updating (#23)
-
-### Calendar and contact sync: a download that fails during a full sync no longer deletes the events or contacts it could not fetch (#23)
 
 ### New accounts' signatures no longer start with two "--" lines (#24)
 
